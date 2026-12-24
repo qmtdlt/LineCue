@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "随句 · API 余额",
+  "description": "从当前已登录的 OpenAI 和 Google AI Studio 账单页读取 API 余额和到期日。数据仅保存在本机。",
+  "version": "1.0.1",
+  "icons": {"128": "assets/linecue.png"},
+  "action": {"default_title": "打开随句 API 余额"},
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{
+    "matches": [
+      "https://platform.openai.com/settings/organization/billing/overview*",
+      "https://platform.openai.com/settings/organization/billing/credit-grants*",
+      "https://aistudio.google.com/billing*"
+    ],
+    "js": ["parse.js", "details.js", "read.js"]
+  }, {
+    "matches": ["https://payments.google.com/payments/u/*/embedded_landing_page*"],
+    "include_globs": ["*aistudio.google.com*"],
+    "all_frames": true,
+    "js": ["parse.js", "prepay.js"]
+  }]
+}

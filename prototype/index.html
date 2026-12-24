@@ -1,0 +1,3829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>随句 LineCue · iOS 交互原型</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+      background: var(--background, #eceef2);
+      color: var(--foreground, #18181b);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Showcase Layout */
+    .workspace {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        padding: 16px 12px 28px;
+        gap: 20px;
+      }
+      .inspector {
+        width: 100%;
+        max-width: 440px;
+      }
+    }
+
+    /* iPhone Frame */
+    .phone-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: sticky;
+      top: 16px;
+    }
+
+    @media (max-width: 920px) {
+      .phone-stage {
+        position: static;
+      }
+    }
+
+    .iphone-bezel {
+      width: 393px;
+      max-width: 100%;
+      height: 820px;
+      border-radius: 52px;
+      background: #141417;
+      padding: 11px;
+      box-shadow:
+        0 28px 60px rgba(0, 0, 0, 0.28),
+        0 6px 18px rgba(0, 0, 0, 0.14),
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+      position: relative;
+      user-select: none;
+    }
+
+    .iphone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 42px;
+      overflow: hidden;
+      position: relative;
+      background: #fbfbfd;
+      color: #111114;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Status Bar & Dynamic Island */
+    .status-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      padding: 14px 26px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 60;
+      pointer-events: none;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      transition: color 0.28s ease;
+    }
+
+    .status-bar.light-text {
+      color: #ffffff;
+    }
+
+    .status-bar.dark-text {
+      color: #111114;
+    }
+
+    .dynamic-island {
+      position: absolute;
+      top: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 114px;
+      height: 31px;
+      border-radius: 20px;
+      background: #0a0a0c;
+      z-index: 65;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .dynamic-island.active {
+      width: 146px;
+    }
+
+    .island-wave {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 12px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .dynamic-island.active .island-wave {
+      opacity: 1;
+    }
+
+    .island-wave span {
+      width: 2.5px;
+      height: 4px;
+      border-radius: 2px;
+      background: #f59e0b;
+      animation: wavePulse 1s ease-in-out infinite;
+    }
+
+    .island-wave span:nth-child(2) { animation-delay: 0.15s; }
+    .island-wave span:nth-child(3) { animation-delay: 0.3s; }
+    .island-wave span:nth-child(4) { animation-delay: 0.45s; }
+
+    .dynamic-island.paused .island-wave span {
+      animation-play-state: paused;
+      height: 4px !important;
+      opacity: 0.5;
+    }
+
+    @keyframes wavePulse {
+      0%, 100% { height: 4px; }
+      50% { height: 12px; }
+    }
+
+    .island-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #1c1c22;
+      box-shadow: inset 0 0 2px rgba(255, 255, 255, 0.18);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .offline-pill-status {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: rgba(239, 68, 68, 0.18);
+      color: #ef4444;
+    }
+
+    .status-bar.light-text .offline-pill-status {
+      background: rgba(248, 113, 113, 0.28);
+      color: #fecaca;
+    }
+
+    /* Home Indicator */
+    .home-indicator {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 132px;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(17, 17, 20, 0.28);
+      z-index: 80;
+      pointer-events: none;
+      transition: background 0.28s ease;
+    }
+
+    .home-indicator.light {
+      background: rgba(255, 255, 255, 0.42);
+    }
+
+    /* ========================
+       VIEW 1: LIBRARY (APPLE BOOKS LIGHT)
+       ======================== */
+    .view-library {
+      position: absolute;
+      inset: 0;
+      background: #fafaf9;
+      display: flex;
+      flex-direction: column;
+      z-index: 10;
+    }
+
+    .lib-header {
+      padding: 58px 20px 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      background: rgba(250, 250, 249, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+      z-index: 5;
+    }
+
+    .lib-title-wrap h1 {
+      margin: 0;
+      font-size: 31px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #111114;
+      line-height: 1.1;
+    }
+
+    .lib-subtitle {
+      font-size: 12px;
+      color: #71717a;
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .drive-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .drive-dot.connected { background: #10b981; }
+    .drive-dot.disconnected { background: #a1a1aa; }
+    .drive-dot.offline { background: #f59e0b; }
+
+    .lib-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn-light {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.07);
+      background: #ffffff;
+      color: #27272a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.18s ease;
+      position: relative;
+    }
+
+    .icon-btn-light:active {
+      transform: scale(0.92);
+      background: #f4f4f5;
+    }
+
+    .icon-btn-light.spinning svg {
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .lib-banner {
+      margin: 10px 20px 2px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .lib-banner.offline {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+
+    .lib-banner.sync-info {
+      background: #eef2ff;
+      color: #3730a3;
+      border: 1px solid #e0e7ff;
+    }
+
+    .lib-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px 118px;
+      scrollbar-width: none;
+    }
+
+    .lib-scroll::-webkit-scrollbar { display: none; }
+
+    /* Apple Books style 2-column cover shelf */
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 18px;
+    }
+
+    .book-card {
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      position: relative;
+      transition: opacity 0.2s ease;
+    }
+
+    .book-card.unavailable-offline {
+      opacity: 0.56;
+    }
+
+    .book-cover-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4.15;
+      border-radius: 10px 12px 12px 10px;
+      overflow: hidden;
+      box-shadow:
+        0 10px 22px rgba(0, 0, 0, 0.14),
+        0 2px 5px rgba(0, 0, 0, 0.08),
+        inset 3px 0 6px rgba(255, 255, 255, 0.22);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+
+    .book-card:active .book-cover-wrap {
+      transform: scale(0.96);
+    }
+
+    .book-cover-wrap::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 10px;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.14) 38%, transparent);
+      pointer-events: none;
+    }
+
+    .book-cover-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .cover-badge {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 99px;
+      background: rgba(17, 17, 20, 0.68);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .cover-badge.cached {
+      background: rgba(16, 185, 129, 0.86);
+    }
+
+    .cover-badge.playing-now {
+      left: 8px;
+      right: auto;
+      background: rgba(255, 255, 255, 0.92);
+      color: #111114;
+    }
+
+    .book-progress-track {
+      height: 3px;
+      background: rgba(0, 0, 0, 0.08);
+      border-radius: 99px;
+      margin-top: 9px;
+      overflow: hidden;
+    }
+
+    .book-progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: #18181b;
+      transition: width 0.3s ease;
+    }
+
+    .book-meta-row {
+      margin-top: 7px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .book-meta-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .book-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111114;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-sub {
+      font-size: 12px;
+      color: #71717a;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-more-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #71717a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-top: -2px;
+      margin-right: -4px;
+    }
+
+    .book-more-btn:active {
+      background: rgba(0, 0, 0, 0.06);
+      color: #111114;
+    }
+
+    /* Empty / Disconnected State */
+    .empty-drive {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 58px 24px 20px;
+    }
+
+    .empty-icon-box {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, #ffffff, #f0f0f5);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      color: #18181b;
+    }
+
+    .empty-drive h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #111114;
+    }
+
+    .empty-drive p {
+      margin: 0 0 22px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #52525b;
+    }
+
+    .primary-ios-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 13px 22px;
+      background: #111114;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+    }
+
+    .primary-ios-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Mini Player Floating Bar */
+    .mini-player {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 24px;
+      height: 64px;
+      border-radius: 16px;
+      background: rgba(24, 24, 27, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      padding: 0 10px 0 10px;
+      gap: 11px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.24);
+      cursor: pointer;
+      z-index: 20;
+      overflow: hidden;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .mini-player.hidden {
+      transform: translateY(120%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mini-progress-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2.5px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .mini-progress-fill {
+      height: 100%;
+      background: #ffffff;
+      transition: width 0.25s linear;
+    }
+
+    .mini-cover {
+      width: 42px;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .mini-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mini-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-sub {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.68);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-play-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mini-play-btn:active {
+      transform: scale(0.9);
+    }
+
+    /* ========================
+       VIEW 2: IMMERSIVE PLAYER (COVER-TINTED DARK)
+       ======================== */
+    .view-player {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow: hidden;
+    }
+
+    .view-player.open {
+      transform: translateY(0);
+    }
+
+    .player-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      transition: background 0.5s ease;
+    }
+
+    .player-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10, 10, 14, 0.12) 0%, rgba(10, 10, 14, 0.38) 55%, rgba(8, 8, 12, 0.84) 100%);
+    }
+
+    .player-inner {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 54px 22px 26px;
+      min-height: 0;
+    }
+
+    .player-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .player-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.16s ease, transform 0.14s ease;
+    }
+
+    .player-icon-btn:active {
+      transform: scale(0.9);
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .player-top-center {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .player-top-book {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-top-chap {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.65);
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Main Stage: Cover OR Transcript */
+    .player-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      margin: 12px 0 10px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Mode 1: Cover Stage */
+    .stage-cover {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 6px 6px 4px;
+    }
+
+    .stage-cover.hidden {
+      display: none;
+    }
+
+    .player-cover-frame {
+      width: 238px;
+      aspect-ratio: 3 / 4.05;
+      border-radius: 14px 18px 18px 14px;
+      overflow: hidden;
+      box-shadow:
+        0 26px 54px rgba(0, 0, 0, 0.48),
+        0 8px 18px rgba(0, 0, 0, 0.28);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+    }
+
+    .player-cover-frame.paused {
+      transform: scale(0.91);
+    }
+
+    .player-cover-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(0,0,0,0.22), rgba(255,255,255,0.12) 4%, transparent 12%);
+      pointer-events: none;
+    }
+
+    .cover-track-info {
+      width: 100%;
+      text-align: left;
+    }
+
+    .cover-subsection-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.9);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .cover-chapter-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: #ffffff;
+    }
+
+    .cover-live-cue-preview {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.68);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      cursor: pointer;
+      min-height: 36px;
+    }
+
+    /* Mode 2: Transcript Stage (Apple Music Lyrics) */
+    .stage-transcript {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .stage-transcript.hidden {
+      display: none;
+    }
+
+    .transcript-mini-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+
+    .transcript-thumb {
+      width: 38px;
+      height: 50px;
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .transcript-head-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .transcript-head-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .transcript-head-sub {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.68);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .no-ts-banner {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .transcript-scroll-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      margin-top: 4px;
+    }
+
+    .transcript-scroll {
+      height: 100%;
+      overflow-y: auto;
+      padding: 22px 2px 68px;
+      scrollbar-width: none;
+      scroll-behavior: smooth;
+      mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 88%, transparent 100%);
+    }
+
+    .transcript-scroll::-webkit-scrollbar { display: none; }
+
+    .subsection-divider {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.55);
+      margin: 18px 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .subsection-divider:first-child {
+      margin-top: 0;
+    }
+
+    .subsection-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .cue-line {
+      padding: 9px 10px;
+      margin: 2px -10px;
+      border-radius: 12px;
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.48;
+      letter-spacing: -0.01em;
+      color: rgba(255, 255, 255, 0.42);
+      cursor: pointer;
+      transition: color 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+      transform-origin: left center;
+    }
+
+    .cue-line.upcoming {
+      color: rgba(255, 255, 255, 0.54);
+    }
+
+    .cue-line:hover {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .cue-line:active {
+      transform: scale(0.985);
+    }
+
+    .cue-line.active {
+      color: #ffffff;
+      font-weight: 700;
+      transform: scale(1.02);
+      text-shadow: 0 2px 18px rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .cue-time-hint {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.38);
+      margin-right: 6px;
+      vertical-align: 2px;
+    }
+
+    .cue-line.active .cue-time-hint {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .plain-paragraph {
+      font-size: 16.5px;
+      line-height: 1.78;
+      color: rgba(255, 255, 255, 0.86);
+      margin: 0 0 18px;
+      font-weight: 400;
+    }
+
+    .recenter-pill {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%) translateY(16px);
+      opacity: 0;
+      pointer-events: none;
+      padding: 7px 14px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(20, 20, 26, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 6;
+    }
+
+    .recenter-pill.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Playback Controls (Spotify Podcast Style) */
+    .player-controls {
+      flex-shrink: 0;
+      padding-top: 6px;
+    }
+
+    .scrubber-wrap {
+      position: relative;
+      padding: 8px 0 4px;
+      cursor: pointer;
+    }
+
+    .scrubber-track {
+      position: relative;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .scrubber-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 99px;
+      background: #ffffff;
+    }
+
+    .scrubber-knob {
+      position: absolute;
+      top: 50%;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #ffffff;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .subsection-tick {
+      position: absolute;
+      top: -1px;
+      width: 2px;
+      height: 7px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.72);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.64);
+      margin-top: 5px;
+    }
+
+    .transport-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 14px 0 16px;
+    }
+
+    .transport-side-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .transport-side-btn:active {
+      transform: scale(0.9);
+      color: #ffffff;
+    }
+
+    .transport-side-btn.active-tint {
+      color: #fde68a;
+    }
+
+    .sleep-badge {
+      font-size: 9.5px;
+      line-height: 1;
+      margin-top: 2px;
+      color: #fde68a;
+    }
+
+    .skip-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .skip-btn:active {
+      transform: scale(0.88);
+    }
+
+    .play-main-btn {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      border: none;
+      background: #ffffff;
+      color: #111114;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34);
+      transition: transform 0.14s ease;
+    }
+
+    .play-main-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Bottom Mode & Utility Bar */
+    .player-bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px 0;
+    }
+
+    .utility-btn {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .utility-btn:active {
+      transform: scale(0.95);
+    }
+
+    .utility-btn.active {
+      background: #ffffff;
+      color: #111114;
+      border-color: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    /* ========================
+       SHEETS & OVERLAYS (TOC, SETTINGS, ACTION SHEET, DRIVE PICKER)
+       ======================== */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 45;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* TOC Bottom Sheet (Dark Frosted) */
+    .toc-sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 78%;
+      background: rgba(24, 24, 29, 0.96);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border-radius: 26px 26px 0 0;
+      color: #ffffff;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .toc-sheet.open {
+      transform: translateY(0);
+    }
+
+    .sheet-grabber {
+      width: 38px;
+      height: 4.5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.26);
+      margin: 10px auto 8px;
+      flex-shrink: 0;
+    }
+
+    .sheet-grabber.dark {
+      background: rgba(0, 0, 0, 0.18);
+    }
+
+    .toc-header {
+      padding: 6px 20px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+
+    .toc-header h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .toc-header p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.58);
+    }
+
+    .toc-close-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+
+    .toc-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px 32px;
+      scrollbar-width: none;
+    }
+
+    .toc-list::-webkit-scrollbar { display: none; }
+
+    .toc-chapter-block {
+      margin-bottom: 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .toc-chapter-block.current {
+      border-color: rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .toc-chap-row {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .toc-chap-row:active {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .toc-chap-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .toc-chap-meta {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.56);
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toc-tag {
+      font-size: 10px;
+      padding: 1.5px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .toc-tag.warn {
+      background: rgba(245, 158, 11, 0.24);
+      color: #fcd34d;
+    }
+
+    .toc-subs {
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 4px 0;
+    }
+
+    .toc-sub-row {
+      padding: 9px 14px 9px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.72);
+      cursor: pointer;
+    }
+
+    .toc-sub-row:active {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .toc-sub-row.active {
+      color: #ffffff;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .toc-sub-time {
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    .toc-sub-row.active .toc-sub-time {
+      color: #fde68a;
+    }
+
+    /* Settings & Storage View (Light iOS Sheet) */
+    .settings-sheet {
+      position: absolute;
+      inset: 0;
+      background: #f2f2f7;
+      color: #111114;
+      z-index: 48;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .settings-sheet.open {
+      transform: translateX(0);
+    }
+
+    .settings-nav {
+      padding: 56px 16px 12px;
+      background: rgba(242, 242, 247, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+    }
+
+    .settings-back {
+      border: none;
+      background: transparent;
+      color: #007aff;
+      font-size: 15px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+
+    .settings-nav h2 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 600;
+    }
+
+    .settings-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 16px 40px;
+      scrollbar-width: none;
+    }
+
+    .settings-scroll::-webkit-scrollbar { display: none; }
+
+    .ios-group-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+      padding: 0 12px 6px;
+      margin-top: 14px;
+    }
+
+    .ios-group-title:first-child {
+      margin-top: 0;
+    }
+
+    .ios-group {
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .ios-row {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #f1f1f4;
+      font-size: 14px;
+    }
+
+    .ios-row:last-child {
+      border-bottom: none;
+    }
+
+    .ios-row-sub {
+      font-size: 12px;
+      color: #71717a;
+      margin-top: 2px;
+    }
+
+    .ios-link-btn {
+      border: none;
+      background: transparent;
+      color: #007aff;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 6px;
+      flex-shrink: 0;
+    }
+
+    .ios-link-btn.danger {
+      color: #ef4444;
+    }
+
+    .storage-bar {
+      height: 8px;
+      border-radius: 99px;
+      background: #e4e4e7;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .storage-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #18181b, #52525b);
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+
+    /* Action Sheet (iOS light modal) */
+    .action-sheet {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 22px;
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transform: translateY(120%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .action-sheet.open {
+      transform: translateY(0);
+    }
+
+    .action-group {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .action-header {
+      padding: 13px 16px;
+      text-align: center;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .action-header-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #3f3f46;
+    }
+
+    .action-header-sub {
+      font-size: 11.5px;
+      color: #71717a;
+      margin-top: 2px;
+    }
+
+    .action-btn {
+      width: 100%;
+      padding: 14px 16px;
+      border: none;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+      background: transparent;
+      color: #007aff;
+      font-size: 15.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .action-btn:last-child {
+      border-bottom: none;
+    }
+
+    .action-btn.danger {
+      color: #ef4444;
+    }
+
+    .action-btn.cancel {
+      font-weight: 600;
+    }
+
+    .action-btn:active {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    /* Drive Folder Picker Sheet */
+    .drive-sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #ffffff;
+      color: #111114;
+      border-radius: 24px 24px 0 0;
+      z-index: 56;
+      padding: 10px 20px 30px;
+      transform: translateY(105%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .drive-sheet.open {
+      transform: translateY(0);
+    }
+
+    .folder-item {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1.5px solid #e4e4e7;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .folder-item.selected {
+      border-color: #111114;
+      background: #fafafa;
+    }
+
+    /* Toast */
+    .ios-toast {
+      position: absolute;
+      top: 98px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(24, 24, 27, 0.92);
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 99px;
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      max-width: 90%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 75;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .ios-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ========================
+       INSPECTOR / TESTBENCH PANEL
+       ======================== */
+    .inspector {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-card {
+      background: var(--card, #ffffff);
+      border: 1px solid var(--card-border, rgba(0, 0, 0, 0.08));
+      border-radius: 18px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .brand-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .badge-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: rgba(16, 185, 129, 0.14);
+      color: #059669;
+    }
+
+    .panel-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--muted-foreground, #52525b);
+    }
+
+    .panel-heading {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted-foreground, #71717a);
+      margin: 0 0 12px;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .quick-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border, rgba(0, 0, 0, 0.09));
+      background: var(--content, #fafafa);
+      color: var(--foreground, #18181b);
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .quick-btn:hover {
+      border-color: var(--primary, #18181b);
+    }
+
+    .quick-btn:active {
+      transform: scale(0.98);
+    }
+
+    .quick-btn-title {
+      font-size: 13px;
+      font-weight: 600;
+      display: block;
+    }
+
+    .quick-btn-sub {
+      font-size: 12px;
+      color: var(--muted-foreground, #71717a);
+      margin-top: 2px;
+      display: block;
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .toggle-row small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted-foreground, #71717a);
+      margin-top: 1px;
+    }
+
+    .switch {
+      width: 44px;
+      height: 26px;
+      border-radius: 99px;
+      background: #d4d4d8;
+      border: none;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      transition: transform 0.2s ease;
+    }
+
+    .switch.on {
+      background: #10b981;
+    }
+
+    .switch.on::after {
+      transform: translateX(18px);
+    }
+
+    .switch.warn.on {
+      background: #f59e0b;
+    }
+
+    .state-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .state-box {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--content, #f4f4f5);
+      border: 1px solid var(--border, rgba(0, 0, 0, 0.06));
+    }
+
+    .state-label {
+      font-size: 12px;
+      color: var(--muted-foreground, #71717a);
+    }
+
+    .state-value {
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-table {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .progress-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--content, #f8f8fa);
+    }
+
+    .progress-item strong {
+      font-weight: 600;
+    }
+
+    .progress-item span {
+      color: var(--muted-foreground, #71717a);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .secondary-btn {
+      border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
+      background: transparent;
+      color: var(--foreground, #18181b);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      background: var(--content, rgba(0, 0, 0, 0.04));
+    }
+
+    .checklist {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: var(--muted-foreground, #52525b);
+    }
+
+    .checklist strong {
+      color: var(--foreground, #18181b);
+    }
+  </style>
+</head>
+<body>
+  <div class="workspace">
+    <!-- Left: Interactive iPhone 16 Pro Prototype -->
+    <div class="phone-stage">
+      <div class="iphone-bezel">
+        <div class="iphone-screen" id="iphoneScreen">
+          <!-- Status Bar -->
+          <div class="status-bar dark-text" id="statusBar">
+            <span id="statusTime">23:18</span>
+            <div class="status-icons">
+              <span class="offline-pill-status" id="statusOfflinePill" style="display:none;">离线</span>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">
+                <rect x="0" y="7" width="3" height="5" rx="0.8"/>
+                <rect x="4.3" y="5" width="3" height="7" rx="0.8"/>
+                <rect x="8.6" y="2.6" width="3" height="9.4" rx="0.8"/>
+                <rect x="13" y="0" width="3" height="12" rx="0.8" opacity="0.35"/>
+              </svg>
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none" aria-hidden="true">
+                <rect x="0.7" y="1" width="19.5" height="10" rx="2.6" stroke="currentColor" stroke-width="1.2"/>
+                <rect x="2.6" y="2.8" width="14" height="6.4" rx="1.2" fill="currentColor"/>
+                <path d="M22 4.2v3.6c.7-.3 1.2-1 1.2-1.8s-.5-1.5-1.2-1.8z" fill="currentColor"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Dynamic Island -->
+          <div class="dynamic-island" id="dynamicIsland">
+            <div class="island-wave">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="island-dot"></div>
+          </div>
+
+          <!-- Toast -->
+          <div class="ios-toast" id="iosToast"></div>
+
+          <!-- VIEW 1: LIBRARY -->
+          <section class="view-library" id="viewLibrary">
+            <header class="lib-header">
+              <div class="lib-title-wrap">
+                <h1>书架</h1>
+                <div class="lib-subtitle" id="libSubtitle"></div>
+              </div>
+              <div class="lib-actions">
+                <button class="icon-btn-light" id="btnSyncDrive" title="从 Google Drive 同步" aria-label="同步书架">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                    <polyline points="21 3 21 9 15 9"/>
+                  </svg>
+                </button>
+                <button class="icon-btn-light" id="btnOpenSettings" title="Google Drive 与离线缓存" aria-label="设置与存储">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                  </svg>
+                </button>
+              </div>
+            </header>
+
+            <div id="libBannerSlot"></div>
+
+            <div class="lib-scroll" id="libScroll"></div>
+
+            <!-- Mini Player -->
+            <div class="mini-player hidden" id="miniPlayer">
+              <div class="mini-cover" id="miniCover"></div>
+              <div class="mini-info">
+                <div class="mini-title" id="miniTitle"></div>
+                <div class="mini-sub" id="miniSub"></div>
+              </div>
+              <button class="mini-play-btn" id="miniPlayBtn" aria-label="播放或暂停"></button>
+              <div class="mini-progress-line">
+                <div class="mini-progress-fill" id="miniProgressFill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- VIEW 2: FULL-SCREEN PLAYER -->
+          <section class="view-player" id="viewPlayer">
+            <div class="player-bg" id="playerBg"></div>
+            <div class="player-inner">
+              <header class="player-topbar">
+                <button class="player-icon-btn" id="btnClosePlayer" aria-label="返回书架">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"/>
+                  </svg>
+                </button>
+                <div class="player-top-center" id="playerTopCenter" title="点击打开目录">
+                  <div class="player-top-book" id="playerTopBook"></div>
+                  <div class="player-top-chap" id="playerTopChap"></div>
+                </div>
+                <button class="player-icon-btn" id="btnPlayerMore" aria-label="更多操作">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="2"/>
+                    <circle cx="12" cy="12" r="2"/>
+                    <circle cx="19" cy="12" r="2"/>
+                  </svg>
+                </button>
+              </header>
+
+              <!-- Main Stage -->
+              <div class="player-stage">
+                <!-- Cover Mode -->
+                <div class="stage-cover" id="stageCover">
+                  <div class="player-cover-frame" id="playerCoverFrame"></div>
+                  <div class="cover-track-info">
+                    <div class="cover-subsection-pill" id="coverSubPill"></div>
+                    <div class="cover-chapter-title" id="coverChapterTitle"></div>
+                    <div class="cover-live-cue-preview" id="coverLivePreview" title="点按切换到动态原文"></div>
+                  </div>
+                </div>
+
+                <!-- Transcript Mode -->
+                <div class="stage-transcript hidden" id="stageTranscript">
+                  <div class="transcript-mini-head">
+                    <div class="transcript-thumb" id="transcriptThumb"></div>
+                    <div class="transcript-head-meta">
+                      <div class="transcript-head-title" id="transcriptHeadTitle"></div>
+                      <div class="transcript-head-sub" id="transcriptHeadSub"></div>
+                    </div>
+                  </div>
+                  <div id="noTsBannerSlot"></div>
+                  <div class="transcript-scroll-wrap">
+                    <div class="transcript-scroll" id="transcriptScroll"></div>
+                    <button class="recenter-pill" id="btnRecenter">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>
+                      </svg>
+                      回到当前句
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Spotify-style Podcast Playback Controls -->
+              <div class="player-controls">
+                <div class="scrubber-wrap" id="scrubberWrap">
+                  <div class="scrubber-track" id="scrubberTrack">
+                    <div class="scrubber-fill" id="scrubberFill" style="width: 0%;"></div>
+                    <div id="scrubberTicks"></div>
+                    <div class="scrubber-knob" id="scrubberKnob" style="left: 0%;"></div>
+                  </div>
+                </div>
+                <div class="time-row">
+                  <span id="timeElapsed">00:00</span>
+                  <span id="timeRemaining">-00:00</span>
+                </div>
+
+                <div class="transport-row">
+                  <button class="transport-side-btn" id="btnSpeed" title="切换倍速">1.0×</button>
+                  <button class="skip-btn" id="btnRewind15" title="后退 15 秒" aria-label="后退 15 秒">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                      <path d="M11.2 8.5A9.5 9.5 0 1 1 6.5 16.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                      <path d="M11.8 4.8L8.2 8.6L12.6 10.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                      <text x="16" y="20.2" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="700" font-family="-apple-system, sans-serif">15</text>
+                    </svg>
+                  </button>
+                  <button class="play-main-btn" id="btnPlayPause" aria-label="播放或暂停"></button>
+                  <button class="skip-btn" id="btnForward30" title="前进 30 秒" aria-label="前进 30 秒">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                      <path d="M20.8 8.5A9.5 9.5 0 1 0 25.5 16.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                      <path d="M20.2 4.8L23.8 8.6L19.4 10.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                      <text x="16" y="20.2" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="700" font-family="-apple-system, sans-serif">30</text>
+                    </svg>
+                  </button>
+                  <button class="transport-side-btn" id="btnSleep" title="睡眠定时" aria-label="睡眠定时">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                    <span class="sleep-badge" id="sleepBadge"></span>
+                  </button>
+                </div>
+
+                <div class="player-bottom-bar">
+                  <button class="utility-btn" id="btnToggleTranscript">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                      <line x1="8" y1="9" x2="16" y2="9"/>
+                      <line x1="8" y1="13" x2="13" y2="13"/>
+                    </svg>
+                    <span id="transcriptBtnLabel">原文</span>
+                  </button>
+
+                  <button class="utility-btn" id="btnPlayerCache">
+                    <span id="playerCacheLabel">已缓存</span>
+                  </button>
+
+                  <button class="utility-btn" id="btnOpenToc">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="8" y1="6" x2="21" y2="6"/>
+                      <line x1="8" y1="12" x2="21" y2="12"/>
+                      <line x1="8" y1="18" x2="21" y2="18"/>
+                      <circle cx="4" cy="6" r="1"/>
+                      <circle cx="4" cy="12" r="1"/>
+                      <circle cx="4" cy="18" r="1"/>
+                    </svg>
+                    <span>目录</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- SHEET BACKDROP -->
+          <div class="sheet-backdrop" id="sheetBackdrop"></div>
+
+          <!-- TOC SHEET -->
+          <aside class="toc-sheet" id="tocSheet">
+            <div class="sheet-grabber"></div>
+            <div class="toc-header">
+              <div>
+                <h3 id="tocBookTitle">目录</h3>
+                <p id="tocBookSub">单章长音频 · 点小节直接跳到对应时间点</p>
+              </div>
+              <button class="toc-close-btn" id="btnCloseToc" aria-label="关闭目录">✕</button>
+            </div>
+            <div class="toc-list" id="tocList"></div>
+          </aside>
+
+          <!-- SETTINGS & STORAGE VIEW -->
+          <section class="settings-sheet" id="settingsSheet">
+            <header class="settings-nav">
+              <button class="settings-back" id="btnCloseSettings">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                书架
+              </button>
+              <h2>云端与缓存</h2>
+              <div style="width: 52px;"></div>
+            </header>
+            <div class="settings-scroll" id="settingsContent"></div>
+          </section>
+
+          <!-- BOOK ACTION SHEET -->
+          <div class="action-sheet" id="actionSheet">
+            <div class="action-group" id="actionGroupMain"></div>
+            <div class="action-group">
+              <button class="action-btn cancel" id="btnCancelAction">取消</button>
+            </div>
+          </div>
+
+          <!-- GOOGLE DRIVE FOLDER PICKER SHEET -->
+          <div class="drive-sheet" id="driveSheet">
+            <div class="sheet-grabber dark"></div>
+            <h3 style="margin: 6px 0 4px; font-size: 17px;">选择 Google Drive 电子书目录</h3>
+            <p style="margin: 0 0 14px; font-size: 12.5px; color: #71717a;">
+              每个子文件夹对应一本书，随句仅读取文件，不会修改云端内容。
+            </p>
+            <div id="driveFolderList"></div>
+            <button class="primary-ios-btn" id="btnConfirmDriveFolder" style="width: 100%; justify-content: center; margin-top: 6px;">
+              确认加载此目录
+            </button>
+          </div>
+
+          <!-- Home Indicator -->
+          <div class="home-indicator" id="homeIndicator"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Prototype Inspector & Testbench -->
+    <aside class="inspector">
+      <div class="panel-card">
+        <div class="brand-row">
+          <h2 class="brand-title">随句 LineCue · 首版交互原型</h2>
+          <span class="badge-pill">高保真可交互</span>
+        </div>
+        <p class="panel-desc">
+          左侧为 iPhone 实机比例原型。点封面直接续听，点播放页底部「原文」可与封面无缝切换（进度不断、换书沿用）；原文模式中点任意一句即可从该句开头跳播。
+        </p>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-heading">快速场景跳转</h3>
+        <div class="quick-grid">
+          <button class="quick-btn" id="qaShelf">
+            <span class="quick-btn-title">1. 书架（Apple Books）</span>
+            <span class="quick-btn-sub">封面网格、进度条、缓存徽标</span>
+          </button>
+          <button class="quick-btn" id="qaCoverPlayer">
+            <span class="quick-btn-title">2. 封面播放页</span>
+            <span class="quick-btn-sub">随封面取色 + Spotify 控制</span>
+          </button>
+          <button class="quick-btn" id="qaTranscriptPlayer">
+            <span class="quick-btn-title">3. 动态原文跟读</span>
+            <span class="quick-btn-sub">Apple Music 歌词式逐句高亮</span>
+          </button>
+          <button class="quick-btn" id="qaToc">
+            <span class="quick-btn-title">4. 单长音频小节目录</span>
+            <span class="quick-btn-sub">一章一音频，点小节直跳起点</span>
+          </button>
+          <button class="quick-btn" id="qaNoTimestamps">
+            <span class="quick-btn-title">5. 无时间轴降级态</span>
+            <span class="quick-btn-sub">《人类简史》第2章纯文本降级</span>
+          </button>
+          <button class="quick-btn" id="qaSettings">
+            <span class="quick-btn-title">6. 云端与缓存管理</span>
+            <span class="quick-btn-sub">Drive 目录、离线缓存、隐藏恢复</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-heading">环境与异常态模拟</h3>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <div>
+              <strong>离线模式（断网测试）</strong>
+              <small>仅已缓存书籍可播放，未缓存书籍在书架置灰</small>
+            </div>
+            <button class="switch warn" id="toggleOffline" aria-label="切换离线模式"></button>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <strong>Google Drive 已连接</strong>
+              <small>关闭可体验首次打开的空状态与选目录流程</small>
+            </div>
+            <button class="switch on" id="toggleDrive" aria-label="切换 Google Drive 连接"></button>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="secondary-btn" id="btnSimRefresh">模拟云端刷新（验证过滤隐藏书）</button>
+          <button class="secondary-btn" id="btnResetProto">重置原型状态</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-heading">实时状态持久化监控</h3>
+        <div class="state-grid">
+          <div class="state-box">
+            <div class="state-label">全局记忆播放模式</div>
+            <div class="state-value" id="monDisplayMode">封面模式</div>
+          </div>
+          <div class="state-box">
+            <div class="state-label">当前倍速 / 定时</div>
+            <div class="state-value" id="monSpeedSleep">1.0× · 关闭</div>
+          </div>
+        </div>
+        <div class="progress-table" id="monBookProgress"></div>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-heading">原型待核对重点（对应 AGENTS.md）</h3>
+        <ul class="checklist">
+          <li><strong>切换不中断</strong>：在封面和原文间切换，播放时间与句子位置保持不变；换另一本书时沿用该模式。</li>
+          <li><strong>单长音频多小节</strong>：观察进度条上的白色小节刻度，打开目录点任意小节直接定位。</li>
+          <li><strong>无时间轴降级</strong>：场景 5 采用「展示整章纯文本 + 顶部轻提示、不支持点句跳播」，请确认是否合意。</li>
+          <li><strong>本机移除过滤</strong>：在书架点书籍 <code>···</code> 移除，再点右上角同步，不会把已隐藏书籍重新拉回。</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "linecue_proto_v1";
+
+      // Custom tasteful editorial book covers (pure SVG, zero external assets)
+      function makeCoverSVG(book) {
+        const p = book.palette;
+        if (book.coverPattern === "circles") {
+          return `
+            <svg class="book-cover-svg" viewBox="0 0 240 330" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g-${book.id}" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="${p.coverBg1}"/>
+                  <stop offset="100%" stop-color="${p.coverBg2}"/>
+                </linearGradient>
+              </defs>
+              <rect width="240" height="330" fill="url(#g-${book.id})"/>
+              <circle cx="176" cy="236" r="88" fill="${p.coverAccent}" opacity="0.22"/>
+              <circle cx="176" cy="236" r="56" fill="none" stroke="${p.coverAccent}" stroke-width="2" opacity="0.55"/>
+              <circle cx="176" cy="236" r="24" fill="${p.coverAccent}" opacity="0.72"/>
+              <line x1="24" y1="42" x2="86" y2="42" stroke="${p.coverAccent}" stroke-width="2.5"/>
+              <text x="24" y="88" fill="${p.coverText}" font-size="26" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">${book.title}</text>
+              <text x="24" y="114" fill="${p.coverText}" opacity="0.72" font-size="13" font-family="-apple-system, PingFang SC, sans-serif">${book.subtitle}</text>
+              <text x="24" y="298" fill="${p.coverText}" opacity="0.78" font-size="12" font-weight="600" font-family="-apple-system, PingFang SC, sans-serif">${book.author}</text>
+            </svg>`;
+        }
+        if (book.coverPattern === "grid") {
+          return `
+            <svg class="book-cover-svg" viewBox="0 0 240 330" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g-${book.id}" x1="0" y1="0" x2="0.8" y2="1">
+                  <stop offset="0%" stop-color="${p.coverBg1}"/>
+                  <stop offset="100%" stop-color="${p.coverBg2}"/>
+                </linearGradient>
+              </defs>
+              <rect width="240" height="330" fill="url(#g-${book.id})"/>
+              <rect x="24" y="148" width="192" height="114" rx="8" fill="none" stroke="${p.coverAccent}" stroke-width="1.5" opacity="0.45"/>
+              <line x1="88" y1="148" x2="88" y2="262" stroke="${p.coverAccent}" stroke-width="1.2" opacity="0.35"/>
+              <line x1="152" y1="148" x2="152" y2="262" stroke="${p.coverAccent}" stroke-width="1.2" opacity="0.35"/>
+              <line x1="24" y1="205" x2="216" y2="205" stroke="${p.coverAccent}" stroke-width="1.2" opacity="0.35"/>
+              <rect x="96" y="156" width="48" height="41" rx="4" fill="${p.coverAccent}" opacity="0.78"/>
+              <text x="24" y="66" fill="${p.coverText}" font-size="25" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">${book.title}</text>
+              <text x="24" y="92" fill="${p.coverText}" opacity="0.7" font-size="13" font-family="-apple-system, PingFang SC, sans-serif">${book.subtitle}</text>
+              <text x="24" y="300" fill="${p.coverText}" opacity="0.76" font-size="12" font-weight="600" font-family="-apple-system, PingFang SC, sans-serif">${book.author}</text>
+            </svg>`;
+        }
+        if (book.coverPattern === "arch") {
+          return `
+            <svg class="book-cover-svg" viewBox="0 0 240 330" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="g-${book.id}" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="${p.coverBg1}"/>
+                  <stop offset="100%" stop-color="${p.coverBg2}"/>
+                </linearGradient>
+              </defs>
+              <rect width="240" height="330" fill="url(#g-${book.id})"/>
+              <path d="M52 268 V192 A68 68 0 0 1 188 192 V268 Z" fill="${p.coverAccent}" opacity="0.18"/>
+              <path d="M78 268 V200 A42 42 0 0 1 162 200 V268" fill="none" stroke="${p.coverAccent}" stroke-width="2" opacity="0.7"/>
+              <circle cx="120" cy="176" r="10" fill="${p.coverAccent}" opacity="0.9"/>
+              <text x="24" y="64" fill="${p.coverText}" font-size="24" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">${book.title}</text>
+              <text x="24" y="90" fill="${p.coverText}" opacity="0.72" font-size="13" font-family="-apple-system, PingFang SC, sans-serif">${book.subtitle}</text>
+              <text x="24" y="302" fill="${p.coverText}" opacity="0.78" font-size="12" font-weight="600" font-family="-apple-system, PingFang SC, sans-serif">${book.author}</text>
+            </svg>`;
+        }
+        return `
+          <svg class="book-cover-svg" viewBox="0 0 240 330" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g-${book.id}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${p.coverBg1}"/>
+                <stop offset="100%" stop-color="${p.coverBg2}"/>
+              </linearGradient>
+            </defs>
+            <rect width="240" height="330" fill="url(#g-${book.id})"/>
+            <rect x="26" y="154" width="188" height="12" rx="6" fill="${p.coverAccent}" opacity="0.85"/>
+            <rect x="26" y="178" width="140" height="12" rx="6" fill="${p.coverAccent}" opacity="0.52"/>
+            <rect x="26" y="202" width="166" height="12" rx="6" fill="${p.coverAccent}" opacity="0.32"/>
+            <rect x="26" y="226" width="96" height="12" rx="6" fill="${p.coverAccent}" opacity="0.22"/>
+            <text x="24" y="66" fill="${p.coverText}" font-size="26" font-weight="700" font-family="-apple-system, PingFang SC, sans-serif">${book.title}</text>
+            <text x="24" y="92" fill="${p.coverText}" opacity="0.74" font-size="13" font-family="-apple-system, PingFang SC, sans-serif">${book.subtitle}</text>
+            <text x="24" y="300" fill="${p.coverText}" opacity="0.78" font-size="12" font-weight="600" font-family="-apple-system, PingFang SC, sans-serif">${book.author}</text>
+          </svg>`;
+      }
+
+      // Rich sample dataset with realistic chapters, single-audio multi-subsections, sentence cues, and a no-timestamp chapter
+      const BOOKS_CATALOG = [
+        {
+          id: "systems",
+          title: "系统之美",
+          subtitle: "决策者的系统思考",
+          author: "德内拉·梅多斯",
+          coverPattern: "circles",
+          sizeMB: 184,
+          palette: {
+            bg1: "#5e2f1d",
+            bg2: "#1f120d",
+            coverBg1: "#9a3f23",
+            coverBg2: "#3b170e",
+            coverAccent: "#fbbf24",
+            coverText: "#fffbeb"
+          },
+          chapters: [
+            {
+              id: "sys-ch1",
+              indexLabel: "第 1 章",
+              title: "系统之基础",
+              audioFile: "01_foundations.m4a",
+              durationSec: 60,
+              hasTimestamps: true,
+              subsections: [
+                { id: "sys-1-1", title: "1.1 不仅仅是要素之和", startSec: 0 },
+                { id: "sys-1-2", title: "1.2 观察连接与目标", startSec: 30 }
+              ],
+              cues: [
+                { id: "c1", startSec: 0, endSec: 7, subsectionId: "sys-1-1", text: "一个系统是一组相互连接的事物，它们在一段时间内以特定模式产生自身的行为。" },
+                { id: "c2", startSec: 7, endSec: 15, subsectionId: "sys-1-1", text: "系统可能受到外部力量的冲击或触发，但真正决定其反应的，往往是系统内部的结构。" },
+                { id: "c3", startSec: 15, endSec: 23, subsectionId: "sys-1-1", text: "就像一只足球队，即便换掉几名球员，只要战术规则还在，球队的整体风格依然延续。" },
+                { id: "c4", startSec: 23, endSec: 30, subsectionId: "sys-1-1", text: "因此，仅仅罗列系统里的零件，远远不足以理解它为什么会这样运转。" },
+                { id: "c5", startSec: 30, endSec: 39, subsectionId: "sys-1-2", text: "在要素、连接和目标这三者中，目标对系统行为的影响通常是最隐蔽却最深远的。" },
+                { id: "c6", startSec: 39, endSec: 49, subsectionId: "sys-1-2", text: "要识别一个系统的真实目标，不要只看它宣称的口号，而要持续观察它实际做出的行为。" },
+                { id: "c7", startSec: 49, endSec: 60, subsectionId: "sys-1-2", text: "当你学会从结构而非孤立事件看问题时，很多反复出现的困境就会变得清晰起来。" }
+              ]
+            },
+            {
+              id: "sys-ch2",
+              indexLabel: "第 2 章",
+              title: "存量、流量与反馈回路",
+              audioFile: "02_feedback_loops.m4a",
+              durationSec: 96,
+              hasTimestamps: true,
+              subsections: [
+                { id: "sys-2-1", title: "2.1 浴缸里的存量与流量", startSec: 0 },
+                { id: "sys-2-2", title: "2.2 调节回路与增强回路", startSec: 32 },
+                { id: "sys-2-3", title: "2.3 延迟带来的震荡", startSec: 64 }
+              ],
+              cues: [
+                { id: "s2-1", startSec: 0, endSec: 8, subsectionId: "sys-2-1", text: "存量是任何系统中最直观的基础，它是你在某一时刻能够看到、数清或测量的累积量。" },
+                { id: "s2-2", startSec: 8, endSec: 16, subsectionId: "sys-2-1", text: "你可以把存量想象成浴缸里的水，水龙头注入的是流入量，排水口流走的是流出量。" },
+                { id: "s2-3", startSec: 16, endSec: 24, subsectionId: "sys-2-1", text: "只要流入量大于流出量，水位就会上升；两者相等时，即便水流很急，水位也保持动态平衡。" },
+                { id: "s2-4", startSec: 24, endSec: 32, subsectionId: "sys-2-1", text: "存量的变化总是需要时间，这种惯性既是缓冲器，也是系统难以瞬间掉头的原因。" },
+                { id: "s2-5", startSec: 32, endSec: 40, subsectionId: "sys-2-2", text: "当存量的变化反过来影响自身的流入或流出时，系统里就出现了反馈回路。" },
+                { id: "s2-6", startSec: 40, endSec: 48, subsectionId: "sys-2-2", text: "调节回路像房间里的恒温器，总是试图把偏离目标的状态拉回稳定区间。" },
+                { id: "s2-7", startSec: 48, endSec: 56, subsectionId: "sys-2-2", text: "而增强回路则会不断放大最初的趋势，既能带来复利增长，也可能引发失控的雪崩。" },
+                { id: "s2-8", startSec: 56, endSec: 64, subsectionId: "sys-2-2", text: "点一下前面那句，你就可以立刻重听调节回路与增强回路的区别，不必费力拖进度条。" },
+                { id: "s2-9", startSec: 64, endSec: 74, subsectionId: "sys-2-3", text: "如果在反馈回路中加入时间延迟，系统就很容易在目标上下反复过冲，形成震荡。" },
+                { id: "s2-10", startSec: 74, endSec: 85, subsectionId: "sys-2-3", text: "就像老式淋浴阀，水温迟迟不变热时你猛拧阀门，几秒后烫水突然涌出，又不得不猛调回去。" },
+                { id: "s2-11", startSec: 85, endSec: 96, subsectionId: "sys-2-3", text: "理解延迟的存在，能让我们在面对缓慢见效的变化时保持耐心，避免过度干预。" }
+              ]
+            },
+            {
+              id: "sys-ch3",
+              indexLabel: "第 3 章",
+              title: "寻找系统的杠杆点",
+              audioFile: "03_leverage.m4a",
+              durationSec: 54,
+              hasTimestamps: true,
+              subsections: [
+                { id: "sys-3-1", title: "3.1 为什么数字参数排在最后", startSec: 0 },
+                { id: "sys-3-2", title: "3.2 信息流与规则的力量", startSec: 26 }
+              ],
+              cues: [
+                { id: "s3-1", startSec: 0, endSec: 9, subsectionId: "sys-3-1", text: "人们投入最多精力去调整的往往是微小的数字参数，但它们通常只带来有限的改变。" },
+                { id: "s3-2", startSec: 9, endSec: 18, subsectionId: "sys-3-1", text: "如果底层反馈结构没有变，单纯调高或调低几个百分点，系统很快会回到老样子。" },
+                { id: "s3-3", startSec: 18, endSec: 26, subsectionId: "sys-3-1", text: "真正有效的干预，往往发生在人们平时最容易忽略的信息连接处。" },
+                { id: "s3-4", startSec: 26, endSec: 36, subsectionId: "sys-3-2", text: "把电表从地下室搬到玄关显眼处，仅仅改变信息反馈的位置，就让不少家庭大幅省电。" },
+                { id: "s3-5", startSec: 36, endSec: 45, subsectionId: "sys-3-2", text: "更高一层的杠杆点是改变游戏规则，决定谁能参与、如何奖惩以及边界在哪里。" },
+                { id: "s3-6", startSec: 45, endSec: 54, subsectionId: "sys-3-2", text: "而最高阶的杠杆，是跳出旧有范式，重新审视我们习以为常的前提假设。" }
+              ]
+            }
+          ]
+        },
+        {
+          id: "design",
+          title: "设计中的设计",
+          subtitle: "日常之物的再发现",
+          author: "原研哉",
+          coverPattern: "grid",
+          sizeMB: 142,
+          palette: {
+            bg1: "#1d3557",
+            bg2: "#0d1524",
+            coverBg1: "#25406b",
+            coverBg2: "#101b2e",
+            coverAccent: "#93c5fd",
+            coverText: "#f8fafc"
+          },
+          chapters: [
+            {
+              id: "des-ch1",
+              indexLabel: "第 1 章",
+              title: "什么是日常的再设计",
+              audioFile: "01_redesign.m4a",
+              durationSec: 64,
+              hasTimestamps: true,
+              subsections: [
+                { id: "des-1-1", title: "1.1 陌生化的眼睛", startSec: 0 },
+                { id: "des-1-2", title: "1.2 方形厕纸的启示", startSec: 32 }
+              ],
+              cues: [
+                { id: "d1-1", startSec: 0, endSec: 8, subsectionId: "des-1-1", text: "设计并不是凭空制造炫目的新奇物品，而是把习以为常的世界重新看作未知。" },
+                { id: "d1-2", startSec: 8, endSec: 16, subsectionId: "des-1-1", text: "当我们每天触摸门把手、翻开书页或按下开关时，感官早已被熟悉感钝化了。" },
+                { id: "d1-3", startSec: 16, endSec: 24, subsectionId: "des-1-1", text: "所谓再设计，就是把日常之物放到显微镜下，重新追问它最初为什么长成这样。" },
+                { id: "d1-4", startSec: 24, endSec: 32, subsectionId: "des-1-1", text: "在细微的摩擦、重量和声音里，藏着人们对器物最真实的使用记忆。" },
+                { id: "d1-5", startSec: 32, endSec: 42, subsectionId: "des-1-2", text: "把圆柱形卷纸的纸芯改成方形后，每一次拉扯都会发出轻微的阻力与停顿感。" },
+                { id: "d1-6", startSec: 42, endSec: 53, subsectionId: "des-1-2", text: "这种刻意的卡顿，让使用者在无意识中意识到纸张的消耗，同时方形卷也更省收纳空间。" },
+                { id: "d1-7", startSec: 53, endSec: 64, subsectionId: "des-1-2", text: "好的设计很少大声喧哗，它只是在恰当的瞬间，轻轻提醒你重新感受生活。" }
+              ]
+            },
+            {
+              id: "des-ch2",
+              indexLabel: "第 2 章",
+              title: "留白与信息的容器",
+              audioFile: "02_emptiness.m4a",
+              durationSec: 48,
+              hasTimestamps: true,
+              subsections: [
+                { id: "des-2-1", title: "2.1 空白不是什么都没有", startSec: 0 }
+              ],
+              cues: [
+                { id: "d2-1", startSec: 0, endSec: 12, subsectionId: "des-2-1", text: "空并不是空无一物，而是随时准备容纳观者想象与经验的开放容器。" },
+                { id: "d2-2", startSec: 12, endSec: 24, subsectionId: "des-2-1", text: "当界面把每一个角落都塞满按钮和提示，使用者反而失去了安静聚焦的空间。" },
+                { id: "d2-3", startSec: 24, endSec: 36, subsectionId: "des-2-1", text: "克制地隐藏次要选项，让最重要的声音和文字浮现出来，体验才会显得从容。" },
+                { id: "d2-4", startSec: 36, endSec: 48, subsectionId: "des-2-1", text: "真正的简洁不是删掉功能，而是让每一次触达都符合直觉。" }
+              ]
+            }
+          ]
+        },
+        {
+          id: "sapiens",
+          title: "人类简史",
+          subtitle: "从动物到上帝 · 节选",
+          author: "尤瓦尔·赫拉利",
+          coverPattern: "arch",
+          sizeMB: 226,
+          palette: {
+            bg1: "#14453d",
+            bg2: "#0a1c19",
+            coverBg1: "#1b5e52",
+            coverBg2: "#0c2b26",
+            coverAccent: "#fde047",
+            coverText: "#f0fdf4"
+          },
+          chapters: [
+            {
+              id: "sap-ch1",
+              indexLabel: "第 1 章",
+              title: "认知革命与虚构的故事",
+              audioFile: "01_cognitive.m4a",
+              durationSec: 52,
+              hasTimestamps: true,
+              subsections: [
+                { id: "sap-1-1", title: "1.1 八卦理论与协作上限", startSec: 0 },
+                { id: "sap-1-2", title: "1.2 共同想象如何连接陌生人", startSec: 26 }
+              ],
+              cues: [
+                { id: "p1-1", startSec: 0, endSec: 9, subsectionId: "sap-1-1", text: "大约七万年前，智人的语言演化出一种独特能力：讨论并不存在于眼前的事物。" },
+                { id: "p1-2", startSec: 9, endSec: 18, subsectionId: "sap-1-1", text: "仅靠彼此熟悉和闲聊，一个群体的稳定协作规模大约止步于一百五十人左右。" },
+                { id: "p1-3", startSec: 18, endSec: 26, subsectionId: "sap-1-1", text: "一旦超过这个门槛，单凭私人交情就无法维持信任，群体就会自然分裂。" },
+                { id: "p1-4", startSec: 26, endSec: 35, subsectionId: "sap-1-2", text: "而共同相信的故事——无论是城邦、货币还是公司——让成千上万陌生人得以协作。" },
+                { id: "p1-5", startSec: 35, endSec: 44, subsectionId: "sap-1-2", text: "只要人们还愿意遵循同一套叙事，大规模的秩序和贸易就能跨越地理边界运转。" },
+                { id: "p1-6", startSec: 44, endSec: 52, subsectionId: "sap-1-2", text: "这也解释了为何智人能在极短时间内改写整个地球的生态格局。" }
+              ]
+            },
+            {
+              id: "sap-ch2",
+              indexLabel: "第 2 章",
+              title: "农业革命的陷阱（无时间轴示例）",
+              audioFile: "02_agriculture_raw.m4a",
+              durationSec: 75,
+              hasTimestamps: false,
+              subsections: [
+                { id: "sap-2-1", title: "2.1 究竟是谁驯化了谁", startSec: 0 },
+                { id: "sap-2-2", title: "2.2 奢侈品如何变成必需品", startSec: 38 }
+              ],
+              cues: [],
+              plainParagraphs: [
+                "大约一万年前，人类开始把大量时间投入少数几种动植物的照料中。传统观点认为农业革命带来了更安逸富足的生活，但从普通个体的日常来看，情况要复杂得多。",
+                "采集者每天只需工作数小时就能获得多样化的食物，而早期农民却不得不终日弯腰除草、挑水、看护麦田，饮食结构反而变得更加单一，也更容易受到干旱和病虫害的打击。",
+                "从演化的视角看，小麦原本只是中东一隅不起眼的野草，却在短短几千年内遍布全球。与其说是人类驯化了小麦，不如说是小麦把人类固定在了土地旁。",
+                "历史反复上演着类似的铁律：起初作为奢侈品出现的新工具，一旦重塑了生活节奏与人口规模，很快就会变成无法退回的必需品。"
+              ]
+            }
+          ]
+        },
+        {
+          id: "habits",
+          title: "掌控习惯",
+          subtitle: "微改变的复利效应",
+          author: "詹姆斯·克利尔",
+          coverPattern: "bars",
+          sizeMB: 168,
+          palette: {
+            bg1: "#581c3a",
+            bg2: "#1c0a14",
+            coverBg1: "#7e2553",
+            coverBg2: "#2e0d20",
+            coverAccent: "#fda4af",
+            coverText: "#fff1f2"
+          },
+          chapters: [
+            {
+              id: "hab-ch1",
+              indexLabel: "第 1 章",
+              title: "每天进步百分之一",
+              audioFile: "01_compound.m4a",
+              durationSec: 50,
+              hasTimestamps: true,
+              subsections: [
+                { id: "hab-1-1", title: "1.1 潜能蓄积之谷", startSec: 0 },
+                { id: "hab-1-2", title: "1.2 忘记目标，专注系统", startSec: 25 }
+              ],
+              cues: [
+                { id: "h1-1", startSec: 0, endSec: 8, subsectionId: "hab-1-1", text: "我们常常高估某个决定性瞬间的价值，却低估了每天微小改进在长期累积的力量。" },
+                { id: "h1-2", startSec: 8, endSec: 17, subsectionId: "hab-1-1", text: "冰块在零下几度持续升温时看起来毫无变化，直到跨越零度临界点才开始融化。" },
+                { id: "h1-3", startSec: 17, endSec: 25, subsectionId: "hab-1-1", text: "你之前的努力并没有白费，它们只是被储存在表面之下的潜能蓄积之谷里。" },
+                { id: "h1-4", startSec: 25, endSec: 34, subsectionId: "hab-1-2", text: "赢家和输家往往拥有完全相同的目标，真正拉开差距的是日复一日运转的系统。" },
+                { id: "h1-5", startSec: 34, endSec: 42, subsectionId: "hab-1-2", text: "如果你只想清理一次房间，靠爆发力就能做到；但想一直保持整洁，就得改变随手放置的习惯。" },
+                { id: "h1-6", startSec: 42, endSec: 50, subsectionId: "hab-1-2", text: "把注意力从单一结果移回每天可执行的小步骤，持续行动就会变得轻松许多。" }
+              ]
+            }
+          ]
+        }
+      ];
+
+      const DRIVE_FOLDERS = [
+        { id: "f1", path: "/My Drive/Audiobooks", count: 4, desc: "4 个书籍文件夹 · 含音频与时间轴 JSON" },
+        { id: "f2", path: "/My Drive/Podcasts & Readings", count: 4, desc: "4 个书籍文件夹 · 个人播客与朗读整理" }
+      ];
+
+      const SPEEDS = [0.8, 1.0, 1.25, 1.5, 2.0];
+      const SLEEP_MODES = [
+        { key: "off", label: "关闭", short: "" },
+        { key: "15m", label: "15 分钟", short: "15m" },
+        { key: "30m", label: "30 分钟", short: "30m" },
+        { key: "chapter", label: "本章结束", short: "章末" }
+      ];
+
+      function defaultState() {
+        return {
+          driveConnected: true,
+          driveFolder: "/My Drive/Audiobooks",
+          lastSyncTime: "刚刚",
+          offline: false,
+          displayMode: "cover", // "cover" | "transcript" (persisted globally across books!)
+          speed: 1.0,
+          sleepIndex: 0,
+          activeBookId: "systems",
+          playerOpen: false,
+          isPlaying: false,
+          hiddenBookIds: [],
+          cacheStatus: {
+            systems: "cached",
+            design: "cached",
+            sapiens: "cloud",
+            habits: "cached"
+          },
+          bookProgress: {
+            systems: { chapterId: "sys-ch2", timeSec: 33 },
+            design: { chapterId: "des-ch1", timeSec: 10 },
+            sapiens: { chapterId: "sap-ch1", timeSec: 0 },
+            habits: { chapterId: "hab-ch1", timeSec: 28 }
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          return Object.assign(defaultState(), parsed);
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      let state = loadState();
+      // Transient UI state (not saved)
+      let ui = {
+        tocOpen: false,
+        settingsOpen: false,
+        actionBookId: null,
+        drivePickerOpen: false,
+        selectedDriveFolder: state.driveFolder,
+        syncBannerMsg: "",
+        userScrolledTranscript: false,
+        scrollResetTimer: null,
+        lastActiveCueId: null,
+        lastRenderedChapterKey: null,
+        downloadingBookIds: {}
+      };
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            driveConnected: state.driveConnected,
+            driveFolder: state.driveFolder,
+            lastSyncTime: state.lastSyncTime,
+            offline: state.offline,
+            displayMode: state.displayMode,
+            speed: state.speed,
+            sleepIndex: state.sleepIndex,
+            activeBookId: state.activeBookId,
+            hiddenBookIds: state.hiddenBookIds,
+            cacheStatus: state.cacheStatus,
+            bookProgress: state.bookProgress
+          }));
+        } catch (e) {}
+      }
+
+      // Helpers
+      function getBook(id) {
+        return BOOKS_CATALOG.find(b => b.id === id) || BOOKS_CATALOG[0];
+      }
+
+      function getBookProgress(bookId) {
+        const book = getBook(bookId);
+        const p = state.bookProgress[bookId];
+        if (p) {
+          const ch = book.chapters.find(c => c.id === p.chapterId) || book.chapters[0];
+          return { chapter: ch, timeSec: Math.max(0, Math.min(ch.durationSec, p.timeSec)) };
+        }
+        return { chapter: book.chapters[0], timeSec: 0 };
+      }
+
+      function getBookOverallPercent(bookId) {
+        const book = getBook(bookId);
+        const { chapter, timeSec } = getBookProgress(bookId);
+        let total = 0;
+        let elapsed = 0;
+        let passed = false;
+        for (const ch of book.chapters) {
+          total += ch.durationSec;
+          if (ch.id === chapter.id) {
+            elapsed += timeSec;
+            passed = true;
+          } else if (!passed) {
+            elapsed += ch.durationSec;
+          }
+        }
+        return total > 0 ? Math.round((elapsed / total) * 100) : 0;
+      }
+
+      function getCurrentSubsection(chapter, timeSec) {
+        let current = chapter.subsections[0];
+        for (const sub of chapter.subsections) {
+          if (timeSec >= sub.startSec - 0.1) current = sub;
+        }
+        return current;
+      }
+
+      function getCurrentCue(chapter, timeSec) {
+        if (!chapter.hasTimestamps || !chapter.cues.length) return null;
+        for (const cue of chapter.cues) {
+          if (timeSec >= cue.startSec && timeSec < cue.endSec) return cue;
+        }
+        if (timeSec >= chapter.cues[chapter.cues.length - 1].endSec) {
+          return chapter.cues[chapter.cues.length - 1];
+        }
+        return chapter.cues[0];
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+      }
+
+      function formatSpeed(s) {
+        return `${Number.isInteger(s) ? s.toFixed(1) : s}×`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById("iosToast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+      }
+
+      function canPlayBook(bookId) {
+        if (!state.offline) return true;
+        return state.cacheStatus[bookId] === "cached";
+      }
+
+      // Playback Engine (smooth 200ms tick)
+      setInterval(() => {
+        if (!state.isPlaying || !state.activeBookId) return;
+        const book = getBook(state.activeBookId);
+        if (!canPlayBook(book.id)) {
+          state.isPlaying = false;
+          renderAll();
+          return;
+        }
+        const { chapter, timeSec } = getBookProgress(book.id);
+        let nextTime = timeSec + 0.2 * state.speed;
+        if (nextTime >= chapter.durationSec) {
+          const sleepMode = SLEEP_MODES[state.sleepIndex];
+          if (sleepMode.key === "chapter") {
+            state.bookProgress[book.id] = { chapterId: chapter.id, timeSec: chapter.durationSec };
+            state.isPlaying = false;
+            state.sleepIndex = 0;
+            showToast("本章播完，已按定时暂停");
+            saveState();
+            renderAll();
+            return;
+          }
+          const chIdx = book.chapters.findIndex(c => c.id === chapter.id);
+          if (chIdx < book.chapters.length - 1) {
+            const nextCh = book.chapters[chIdx + 1];
+            state.bookProgress[book.id] = { chapterId: nextCh.id, timeSec: 0 };
+            ui.lastActiveCueId = null;
+            showToast(`自动进入 ${nextCh.indexLabel} · ${nextCh.title}`);
+            saveState();
+            renderAll();
+            return;
+          } else {
+            state.bookProgress[book.id] = { chapterId: chapter.id, timeSec: chapter.durationSec };
+            state.isPlaying = false;
+            showToast("本书已播放完毕");
+            saveState();
+            renderAll();
+            return;
+          }
+        }
+        state.bookProgress[book.id] = { chapterId: chapter.id, timeSec: nextTime };
+        saveState();
+        updatePlaybackTickUI();
+      }, 200);
+
+      // Simulate downloading a book for offline use
+      function startDownloadBook(bookId) {
+        if (state.offline) {
+          showToast("当前离线，联网后可下载缓存");
+          return;
+        }
+        if (state.cacheStatus[bookId] === "cached" || ui.downloadingBookIds[bookId]) return;
+        ui.downloadingBookIds[bookId] = 15;
+        renderAll();
+        showToast(`开始缓存《${getBook(bookId).title}》…`);
+        const timer = setInterval(() => {
+          ui.downloadingBookIds[bookId] = (ui.downloadingBookIds[bookId] || 0) + 30;
+          if (ui.downloadingBookIds[bookId] >= 100) {
+            clearInterval(timer);
+            delete ui.downloadingBookIds[bookId];
+            state.cacheStatus[bookId] = "cached";
+            saveState();
+            showToast(`《${getBook(bookId).title}》已缓存，离线可听`);
+          }
+          renderAll();
+        }, 420);
+      }
+
+      // Open a book directly into Player (User choice A3)
+      function openBookInPlayer(bookId, opts = {}) {
+        const book = getBook(bookId);
+        if (!canPlayBook(bookId)) {
+          showToast(`《${book.title}》尚未缓存，离线无法播放`);
+          return;
+        }
+        const switchingBook = state.activeBookId !== bookId;
+        state.activeBookId = bookId;
+        if (opts.chapterId) {
+          state.bookProgress[bookId] = {
+            chapterId: opts.chapterId,
+            timeSec: typeof opts.timeSec === "number" ? opts.timeSec : 0
+          };
+        }
+        if (opts.displayMode) {
+          state.displayMode = opts.displayMode;
+        }
+        state.playerOpen = true;
+        if (opts.autoPlay !== false) {
+          state.isPlaying = true;
+        }
+        ui.userScrolledTranscript = false;
+        ui.lastActiveCueId = null;
+        if (switchingBook && !opts.silent) {
+          const modeName = state.displayMode === "transcript" ? "原文模式" : "封面模式";
+          showToast(`已沿用上次的${modeName}并续听`);
+        }
+        saveState();
+        renderAll();
+        setTimeout(() => scrollActiveCueIntoView(true), 90);
+      }
+
+      function seekTo(sec, keepPlaying) {
+        const book = getBook(state.activeBookId);
+        const { chapter } = getBookProgress(book.id);
+        const clamped = Math.max(0, Math.min(chapter.durationSec, sec));
+        state.bookProgress[book.id] = { chapterId: chapter.id, timeSec: clamped };
+        if (keepPlaying === true) state.isPlaying = true;
+        ui.userScrolledTranscript = false;
+        saveState();
+        updatePlaybackTickUI();
+        renderInspector();
+        scrollActiveCueIntoView(true);
+      }
+
+      function jumpToSubsection(chapterId, startSec) {
+        const book = getBook(state.activeBookId);
+        state.bookProgress[book.id] = { chapterId, timeSec: startSec };
+        state.isPlaying = true;
+        ui.tocOpen = false;
+        ui.userScrolledTranscript = false;
+        ui.lastActiveCueId = null;
+        saveState();
+        renderAll();
+        setTimeout(() => scrollActiveCueIntoView(true), 80);
+      }
+
+      function scrollActiveCueIntoView(instant) {
+        if (state.displayMode !== "transcript" || !state.playerOpen) return;
+        const container = document.getElementById("transcriptScroll");
+        const activeEl = container.querySelector(".cue-line.active");
+        if (!activeEl) return;
+        const targetTop = activeEl.offsetTop - container.clientHeight * 0.34;
+        container.scrollTo({
+          top: Math.max(0, targetTop),
+          behavior: instant ? "auto" : "smooth"
+        });
+      }
+
+      // ========================
+      // RENDERING
+      // ========================
+      function renderStatusBar() {
+        const sb = document.getElementById("statusBar");
+        const hi = document.getElementById("homeIndicator");
+        const darkBg = state.playerOpen && !ui.settingsOpen;
+        sb.className = "status-bar " + (darkBg ? "light-text" : "dark-text");
+        hi.className = "home-indicator" + (darkBg ? " light" : "");
+
+        document.getElementById("statusOfflinePill").style.display = state.offline ? "inline-block" : "none";
+
+        const island = document.getElementById("dynamicIsland");
+        const hasSession = Boolean(state.activeBookId) && state.driveConnected;
+        island.classList.toggle("active", hasSession && !state.playerOpen);
+        island.classList.toggle("paused", !state.isPlaying);
+      }
+
+      function renderLibrary() {
+        const subtitle = document.getElementById("libSubtitle");
+        const bannerSlot = document.getElementById("libBannerSlot");
+        const scroll = document.getElementById("libScroll");
+
+        if (!state.driveConnected) {
+          subtitle.innerHTML = `<span class="drive-dot disconnected"></span>未连接 Google Drive`;
+          bannerSlot.innerHTML = "";
+          scroll.innerHTML = `
+            <div class="empty-drive">
+              <div class="empty-icon-box">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                  <path d="M9 8h6M9 12h4"/>
+                </svg>
+              </div>
+              <h2>连接你的私人有声书架</h2>
+              <p>选择 Google Drive 中的电子书文件夹。随句按文件夹读取封面、音频、原文与时间轴，随时逐句跟读续听。</p>
+              <button class="primary-ios-btn" id="btnConnectDriveInline">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+                连接 Google Drive
+              </button>
+            </div>`;
+          const connectBtn = document.getElementById("btnConnectDriveInline");
+          if (connectBtn) {
+            connectBtn.onclick = () => {
+              ui.drivePickerOpen = true;
+              renderOverlays();
+            };
+          }
+          renderMiniPlayer();
+          return;
+        }
+
+        const visibleBooks = BOOKS_CATALOG.filter(b => !state.hiddenBookIds.includes(b.id));
+        const cachedCount = visibleBooks.filter(b => state.cacheStatus[b.id] === "cached").length;
+
+        if (state.offline) {
+          subtitle.innerHTML = `<span class="drive-dot offline"></span>离线模式 · ${cachedCount} 本已缓存`;
+          bannerSlot.innerHTML = `
+            <div class="lib-banner offline">
+              <span>当前无网络，仅可播放已缓存的 ${cachedCount} 本书</span>
+              <strong style="cursor:pointer;" id="btnGoOnlineHint">管理</strong>
+            </div>`;
+          const goBtn = document.getElementById("btnGoOnlineHint");
+          if (goBtn) goBtn.onclick = () => { ui.settingsOpen = true; renderOverlays(); };
+        } else {
+          subtitle.innerHTML = `<span class="drive-dot connected"></span>Google Drive · ${visibleBooks.length} 本书`;
+          if (ui.syncBannerMsg) {
+            bannerSlot.innerHTML = `
+              <div class="lib-banner sync-info">
+                <span>${ui.syncBannerMsg}</span>
+                <span style="cursor:pointer;font-weight:700;" id="btnDismissBanner">✕</span>
+              </div>`;
+            document.getElementById("btnDismissBanner").onclick = () => {
+              ui.syncBannerMsg = "";
+              renderLibrary();
+            };
+          } else {
+            bannerSlot.innerHTML = "";
+          }
+        }
+
+        if (visibleBooks.length === 0) {
+          scroll.innerHTML = `
+            <div class="empty-drive">
+              <h2>书架为空</h2>
+              <p>所有云端书籍均已在本机隐藏。Google Drive 中的原始文件依然安全保留。</p>
+              <button class="primary-ios-btn" id="btnRestoreFromEmpty">去设置恢复隐藏书籍</button>
+            </div>`;
+          document.getElementById("btnRestoreFromEmpty").onclick = () => {
+            ui.settingsOpen = true;
+            renderOverlays();
+          };
+          renderMiniPlayer();
+          return;
+        }
+
+        scroll.innerHTML = `<div class="books-grid">${visibleBooks.map(book => {
+          const pct = getBookOverallPercent(book.id);
+          const { chapter } = getBookProgress(book.id);
+          const isCached = state.cacheStatus[book.id] === "cached";
+          const dlPct = ui.downloadingBookIds[book.id];
+          const unavailable = state.offline && !isCached;
+          const isCurrent = state.activeBookId === book.id;
+
+          let badgeHtml = "";
+          if (dlPct) {
+            badgeHtml = `<div class="cover-badge">缓存 ${dlPct}%</div>`;
+          } else if (isCached) {
+            badgeHtml = `<div class="cover-badge cached">✓ 离线</div>`;
+          } else {
+            badgeHtml = `<div class="cover-badge">☁ 云端</div>`;
+          }
+
+          const playingBadge = isCurrent && state.isPlaying
+            ? `<div class="cover-badge playing-now">▶ 播放中</div>`
+            : "";
+
+          const subText = pct > 0 ? `${chapter.indexLabel} · ${pct}%` : `未开始 · ${book.chapters.length} 章`;
+
+          return `
+            <article class="book-card ${unavailable ? "unavailable-offline" : ""}" data-book-id="${book.id}">
+              <div class="book-cover-wrap">
+                ${makeCoverSVG(book)}
+                ${playingBadge}
+                ${badgeHtml}
+              </div>
+              <div class="book-progress-track">
+                <div class="book-progress-fill" style="width:${pct}%;"></div>
+              </div>
+              <div class="book-meta-row">
+                <div class="book-meta-text">
+                  <div class="book-title">${book.title}</div>
+                  <div class="book-sub">${subText}</div>
+                </div>
+                <button class="book-more-btn" data-more-book="${book.id}" aria-label="更多操作">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="2"/>
+                    <circle cx="12" cy="12" r="2"/>
+                    <circle cx="19" cy="12" r="2"/>
+                  </svg>
+                </button>
+              </div>
+            </article>`;
+        }).join("")}</div>`;
+
+        scroll.querySelectorAll(".book-card").forEach(card => {
+          card.addEventListener("click", (e) => {
+            if (e.target.closest(".book-more-btn")) return;
+            openBookInPlayer(card.dataset.bookId);
+          });
+        });
+
+        scroll.querySelectorAll(".book-more-btn").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            ui.actionBookId = btn.dataset.moreBook;
+            renderOverlays();
+          });
+        });
+
+        renderMiniPlayer();
+      }
+
+      function renderMiniPlayer() {
+        const mini = document.getElementById("miniPlayer");
+        if (!state.driveConnected || !state.activeBookId || state.hiddenBookIds.includes(state.activeBookId)) {
+          mini.classList.add("hidden");
+          return;
+        }
+        const book = getBook(state.activeBookId);
+        const { chapter, timeSec } = getBookProgress(book.id);
+        const sub = getCurrentSubsection(chapter, timeSec);
+        mini.classList.remove("hidden");
+        document.getElementById("miniCover").innerHTML = makeCoverSVG(book);
+        document.getElementById("miniTitle").textContent = book.title;
+        document.getElementById("miniSub").textContent = `${chapter.indexLabel} · ${sub.title}`;
+        document.getElementById("miniProgressFill").style.width = `${(timeSec / chapter.durationSec) * 100}%`;
+        document.getElementById("miniPlayBtn").innerHTML = state.isPlaying
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>`;
+      }
+
+      function renderPlayerFull() {
+        const view = document.getElementById("viewPlayer");
+        view.classList.toggle("open", state.playerOpen);
+        if (!state.activeBookId) return;
+
+        const book = getBook(state.activeBookId);
+        const { chapter, timeSec } = getBookProgress(book.id);
+        const sub = getCurrentSubsection(chapter, timeSec);
+
+        // Cover-tinted immersive gradient
+        document.getElementById("playerBg").style.background =
+          `radial-gradient(circle at 22% 16%, ${book.palette.bg1} 0%, ${book.palette.bg2} 66%, #0b0b0f 100%)`;
+
+        document.getElementById("playerTopBook").textContent = book.title;
+        document.getElementById("playerTopChap").textContent = `${chapter.indexLabel} · ${sub.title}`;
+
+        // Stage Cover vs Transcript
+        const isTranscript = state.displayMode === "transcript";
+        document.getElementById("stageCover").classList.toggle("hidden", isTranscript);
+        document.getElementById("stageTranscript").classList.toggle("hidden", !isTranscript);
+
+        // Cover stage contents
+        const coverFrame = document.getElementById("playerCoverFrame");
+        coverFrame.innerHTML = makeCoverSVG(book);
+        coverFrame.classList.toggle("paused", !state.isPlaying);
+        document.getElementById("coverSubPill").innerHTML =
+          `<span>${sub.title}</span><span style="opacity:0.55">· ${chapter.audioFile}</span>`;
+        document.getElementById("coverChapterTitle").textContent = `${chapter.indexLabel} ${chapter.title}`;
+
+        // Transcript stage contents
+        document.getElementById("transcriptThumb").innerHTML = makeCoverSVG(book);
+        document.getElementById("transcriptHeadTitle").textContent = `${chapter.indexLabel} ${chapter.title}`;
+        document.getElementById("transcriptHeadSub").innerHTML = chapter.hasTimestamps
+          ? `<span>${sub.title}</span><span style="opacity:0.45">· 点任意一句跳播</span>`
+          : `<span>${sub.title}</span><span style="color:#fcd34d;">· 纯文本阅读</span>`;
+
+        const noTsSlot = document.getElementById("noTsBannerSlot");
+        const scrollEl = document.getElementById("transcriptScroll");
+
+        if (chapter.hasTimestamps) {
+          noTsSlot.innerHTML = "";
+          let html = "";
+          let lastSubId = null;
+          for (const cue of chapter.cues) {
+            if (cue.subsectionId !== lastSubId) {
+              const sObj = chapter.subsections.find(s => s.id === cue.subsectionId);
+              if (sObj) {
+                html += `<div class="subsection-divider">${sObj.title} · ${formatTime(sObj.startSec)}</div>`;
+              }
+              lastSubId = cue.subsectionId;
+            }
+            html += `<div class="cue-line" data-cue-id="${cue.id}" data-start="${cue.startSec}">
+              <span class="cue-time-hint">${formatTime(cue.startSec)}</span>${cue.text}
+            </div>`;
+          }
+          scrollEl.innerHTML = html;
+          scrollEl.querySelectorAll(".cue-line").forEach(line => {
+            line.addEventListener("click", () => {
+              const start = Number(line.dataset.start);
+              seekTo(start, true);
+              showToast(`已跳转到 ${formatTime(start)} 朗读`);
+            });
+          });
+        } else {
+          noTsSlot.innerHTML = `
+            <div class="no-ts-banner">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span>该章暂无逐句时间轴，已切换为纯文本模式（可手动滚动阅读）</span>
+            </div>`;
+          scrollEl.innerHTML = (chapter.plainParagraphs || []).map(p =>
+            `<p class="plain-paragraph">${p}</p>`
+          ).join("");
+        }
+
+        const chapterKey = `${book.id}:${chapter.id}`;
+        if (ui.lastRenderedChapterKey !== chapterKey) {
+          ui.lastRenderedChapterKey = chapterKey;
+          scrollEl.scrollTop = 0;
+        }
+
+        // Scrubber subsection ticks
+        const ticksEl = document.getElementById("scrubberTicks");
+        ticksEl.innerHTML = chapter.subsections
+          .filter(s => s.startSec > 0)
+          .map(s => `<div class="subsection-tick" style="left:${(s.startSec / chapter.durationSec) * 100}%;" title="${s.title}"></div>`)
+          .join("");
+
+        // Bottom controls states
+        const toggleBtn = document.getElementById("btnToggleTranscript");
+        toggleBtn.classList.toggle("active", isTranscript);
+        document.getElementById("transcriptBtnLabel").textContent = isTranscript ? "封面" : "原文";
+
+        const cacheBtn = document.getElementById("btnPlayerCache");
+        const dlPct = ui.downloadingBookIds[book.id];
+        if (dlPct) {
+          document.getElementById("playerCacheLabel").textContent = `缓存 ${dlPct}%`;
+        } else if (state.cacheStatus[book.id] === "cached") {
+          document.getElementById("playerCacheLabel").textContent = "✓ 已缓存";
+        } else {
+          document.getElementById("playerCacheLabel").textContent = "☁ 离线缓存";
+        }
+        cacheBtn.style.opacity = state.offline && state.cacheStatus[book.id] !== "cached" ? "0.45" : "1";
+
+        // Speed & Sleep
+        document.getElementById("btnSpeed").textContent = formatSpeed(state.speed);
+        const sleep = SLEEP_MODES[state.sleepIndex];
+        document.getElementById("btnSleep").classList.toggle("active-tint", sleep.key !== "off");
+        document.getElementById("sleepBadge").textContent = sleep.short;
+
+        updatePlaybackTickUI();
+      }
+
+      function updatePlaybackTickUI() {
+        if (!state.activeBookId) return;
+        const book = getBook(state.activeBookId);
+        const { chapter, timeSec } = getBookProgress(book.id);
+        const sub = getCurrentSubsection(chapter, timeSec);
+        const pct = Math.min(100, Math.max(0, (timeSec / chapter.durationSec) * 100));
+
+        // Scrubber
+        document.getElementById("scrubberFill").style.width = `${pct}%`;
+        document.getElementById("scrubberKnob").style.left = `${pct}%`;
+        document.getElementById("timeElapsed").textContent = formatTime(timeSec);
+        document.getElementById("timeRemaining").textContent = `-${formatTime(chapter.durationSec - timeSec)}`;
+
+        // Top subtitle & cover pill
+        document.getElementById("playerTopChap").textContent = `${chapter.indexLabel} · ${sub.title}`;
+        document.getElementById("coverSubPill").innerHTML =
+          `<span>${sub.title}</span><span style="opacity:0.55">· ${chapter.audioFile}</span>`;
+        document.getElementById("transcriptHeadSub").innerHTML = chapter.hasTimestamps
+          ? `<span>${sub.title}</span><span style="opacity:0.45">· 点任意一句跳播</span>`
+          : `<span>${sub.title}</span><span style="color:#fcd34d;">· 纯文本阅读</span>`;
+
+        // Play/Pause button
+        document.getElementById("btnPlayPause").innerHTML = state.isPlaying
+          ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>`
+          : `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px;"><polygon points="5,3 20,12 5,21"/></svg>`;
+        document.getElementById("playerCoverFrame").classList.toggle("paused", !state.isPlaying);
+
+        // Active cue highlight + cover live preview
+        const activeCue = getCurrentCue(chapter, timeSec);
+        const livePreview = document.getElementById("coverLivePreview");
+        if (activeCue) {
+          livePreview.textContent = `“${activeCue.text}”`;
+        } else {
+          livePreview.textContent = "本章暂无逐句时间轴，点底部「原文」可阅读整章纯文本。";
+        }
+
+        if (chapter.hasTimestamps) {
+          const lines = document.querySelectorAll("#transcriptScroll .cue-line");
+          let activeFound = false;
+          lines.forEach(el => {
+            const isAct = activeCue && el.dataset.cueId === activeCue.id;
+            el.classList.toggle("active", isAct);
+            if (isAct) {
+              activeFound = true;
+              el.classList.remove("upcoming");
+            } else {
+              el.classList.toggle("upcoming", activeFound);
+            }
+          });
+          if (activeCue && activeCue.id !== ui.lastActiveCueId) {
+            ui.lastActiveCueId = activeCue.id;
+            if (!ui.userScrolledTranscript) {
+              scrollActiveCueIntoView(false);
+            }
+          }
+        }
+
+        document.getElementById("btnRecenter").classList.toggle(
+          "visible",
+          state.displayMode === "transcript" && chapter.hasTimestamps && ui.userScrolledTranscript
+        );
+
+        renderMiniPlayer();
+        renderStatusBar();
+      }
+
+      function renderOverlays() {
+        const anyModal = ui.tocOpen || Boolean(ui.actionBookId) || ui.drivePickerOpen;
+        document.getElementById("sheetBackdrop").classList.toggle("open", anyModal);
+
+        // TOC Sheet
+        const tocSheet = document.getElementById("tocSheet");
+        tocSheet.classList.toggle("open", ui.tocOpen);
+        if (ui.tocOpen && state.activeBookId) {
+          const book = getBook(state.activeBookId);
+          const { chapter: curChap, timeSec } = getBookProgress(book.id);
+          const curSub = getCurrentSubsection(curChap, timeSec);
+          document.getElementById("tocBookTitle").textContent = `《${book.title}》目录`;
+          document.getElementById("tocBookSub").textContent = `${book.chapters.length} 章 · 一章单音频，点小节直达起点`;
+          const tocList = document.getElementById("tocList");
+          tocList.innerHTML = book.chapters.map(ch => {
+            const isCurChap = ch.id === curChap.id;
+            return `
+              <div class="toc-chapter-block ${isCurChap ? "current" : ""}">
+                <div class="toc-chap-row" data-jump-ch="${ch.id}" data-jump-sec="0">
+                  <div>
+                    <div class="toc-chap-title">${ch.indexLabel} · ${ch.title}</div>
+                    <div class="toc-chap-meta">
+                      <span>${ch.audioFile}</span>
+                      <span>· ${formatTime(ch.durationSec)}</span>
+                      ${isCurChap ? `<span class="toc-tag">当前</span>` : ""}
+                      ${!ch.hasTimestamps ? `<span class="toc-tag warn">无时间轴</span>` : ""}
+                    </div>
+                  </div>
+                </div>
+                <div class="toc-subs">
+                  ${ch.subsections.map(sub => {
+                    const isCurSub = isCurChap && curSub && curSub.id === sub.id;
+                    return `
+                      <div class="toc-sub-row ${isCurSub ? "active" : ""}" data-jump-ch="${ch.id}" data-jump-sec="${sub.startSec}">
+                        <span>${isCurSub ? "▶ " : ""}${sub.title}</span>
+                        <span class="toc-sub-time">${formatTime(sub.startSec)}</span>
+                      </div>`;
+                  }).join("")}
+                </div>
+              </div>`;
+          }).join("");
+
+          tocList.querySelectorAll("[data-jump-ch]").forEach(row => {
+            row.addEventListener("click", () => {
+              jumpToSubsection(row.dataset.jumpCh, Number(row.dataset.jumpSec));
+            });
+          });
+        }
+
+        // Settings Sheet
+        const settingsSheet = document.getElementById("settingsSheet");
+        settingsSheet.classList.toggle("open", ui.settingsOpen);
+        if (ui.settingsOpen) {
+          renderSettingsContent();
+        }
+
+        // Action Sheet
+        const actionSheet = document.getElementById("actionSheet");
+        actionSheet.classList.toggle("open", Boolean(ui.actionBookId));
+        if (ui.actionBookId) {
+          const book = getBook(ui.actionBookId);
+          const isCached = state.cacheStatus[book.id] === "cached";
+          const main = document.getElementById("actionGroupMain");
+          main.innerHTML = `
+            <div class="action-header">
+              <div class="action-header-title">《${book.title}》</div>
+              <div class="action-header-sub">${book.author} · ${book.sizeMB} MB</div>
+            </div>
+            <button class="action-btn" id="actOpenToc">查看章节与小节目录</button>
+            <button class="action-btn" id="actToggleCache">${isCached ? "清理本书本地缓存（保留云端）" : "离线缓存整本书"}</button>
+            <button class="action-btn danger" id="actHideBook">从书架移除（仅本机隐藏）</button>
+          `;
+          document.getElementById("actOpenToc").onclick = () => {
+            const bid = ui.actionBookId;
+            ui.actionBookId = null;
+            if (!canPlayBook(bid)) {
+              showToast(`《${book.title}》尚未缓存，离线无法播放`);
+              renderOverlays();
+              return;
+            }
+            state.activeBookId = bid;
+            state.playerOpen = true;
+            ui.tocOpen = true;
+            renderAll();
+          };
+          document.getElementById("actToggleCache").onclick = () => {
+            const bid = ui.actionBookId;
+            ui.actionBookId = null;
+            if (isCached) {
+              state.cacheStatus[bid] = "cloud";
+              if (state.offline && state.activeBookId === bid) {
+                state.isPlaying = false;
+                state.playerOpen = false;
+              }
+              saveState();
+              showToast(`已清理《${book.title}》本地缓存`);
+              renderAll();
+            } else {
+              renderOverlays();
+              startDownloadBook(bid);
+            }
+          };
+          document.getElementById("actHideBook").onclick = () => {
+            const bid = ui.actionBookId;
+            ui.actionBookId = null;
+            if (!state.hiddenBookIds.includes(bid)) {
+              state.hiddenBookIds.push(bid);
+            }
+            if (state.activeBookId === bid) {
+              state.isPlaying = false;
+              state.playerOpen = false;
+              const fallback = BOOKS_CATALOG.find(b => !state.hiddenBookIds.includes(b.id));
+              state.activeBookId = fallback ? fallback.id : null;
+            }
+            saveState();
+            showToast(`已从本机书架隐藏《${book.title}》，云端文件保留`);
+            renderAll();
+          };
+        }
+
+        // Drive Picker Sheet
+        const driveSheet = document.getElementById("driveSheet");
+        driveSheet.classList.toggle("open", ui.drivePickerOpen);
+        if (ui.drivePickerOpen) {
+          const list = document.getElementById("driveFolderList");
+          list.innerHTML = DRIVE_FOLDERS.map(f => `
+            <div class="folder-item ${ui.selectedDriveFolder === f.path ? "selected" : ""}" data-folder="${f.path}">
+              <div>
+                <div style="font-size:14px;font-weight:600;">📁 ${f.path}</div>
+                <div style="font-size:12px;color:#71717a;margin-top:2px;">${f.desc}</div>
+              </div>
+              <span style="font-size:16px;">${ui.selectedDriveFolder === f.path ? "●" : "○"}</span>
+            </div>`).join("");
+          list.querySelectorAll(".folder-item").forEach(item => {
+            item.onclick = () => {
+              ui.selectedDriveFolder = item.dataset.folder;
+              renderOverlays();
+            };
+          });
+        }
+
+        renderStatusBar();
+      }
+
+      function renderSettingsContent() {
+        const container = document.getElementById("settingsContent");
+        const cachedBooks = BOOKS_CATALOG.filter(b => state.cacheStatus[b.id] === "cached");
+        const totalMB = cachedBooks.reduce((acc, b) => acc + b.sizeMB, 0);
+        const hiddenBooks = BOOKS_CATALOG.filter(b => state.hiddenBookIds.includes(b.id));
+
+        container.innerHTML = `
+          <div class="ios-group-title">GOOGLE DRIVE 书源</div>
+          <div class="ios-group">
+            <div class="ios-row">
+              <div>
+                <strong>${state.driveConnected ? "已连接 · reader@gmail.com" : "未连接 Google Drive"}</strong>
+                <div class="ios-row-sub">${state.driveConnected ? `目录：${state.driveFolder} · 上次同步 ${state.lastSyncTime}` : "连接后读取私人有声书文件夹"}</div>
+              </div>
+              <button class="ios-link-btn" id="setDriveBtn">${state.driveConnected ? "换目录" : "连接"}</button>
+            </div>
+            ${state.driveConnected ? `
+            <div class="ios-row">
+              <div>
+                <span>重新扫描云端目录</span>
+                <div class="ios-row-sub">自动保留本机进度并过滤已隐藏书籍</div>
+              </div>
+              <button class="ios-link-btn" id="setSyncNow">立即同步</button>
+            </div>
+            <div class="ios-row">
+              <span>断开 Google Drive 连接</span>
+              <button class="ios-link-btn danger" id="setDisconnect">断开</button>
+            </div>` : ""}
+          </div>
+
+          <div class="ios-group-title">本机离线缓存</div>
+          <div class="ios-group">
+            <div class="ios-row" style="display:block;">
+              <div style="display:flex;justify-content:space-between;font-size:13px;">
+                <strong>已用缓存空间 ${totalMB} MB</strong>
+                <span style="color:#71717a;">${cachedBooks.length} / ${BOOKS_CATALOG.length} 本离线可用</span>
+              </div>
+              <div class="storage-bar">
+                <div class="storage-fill" style="width:${Math.min(100, Math.round((totalMB / 800) * 100))}%;"></div>
+              </div>
+            </div>
+            ${BOOKS_CATALOG.map(b => {
+              const isCached = state.cacheStatus[b.id] === "cached";
+              const dlPct = ui.downloadingBookIds[b.id];
+              return `
+                <div class="ios-row">
+                  <div>
+                    <div>${b.title}</div>
+                    <div class="ios-row-sub">${isCached ? `已缓存 · ${b.sizeMB} MB` : (dlPct ? `正在缓存 ${dlPct}%…` : `仅云端 · ${b.sizeMB} MB`)}</div>
+                  </div>
+                  <button class="ios-link-btn ${isCached ? "danger" : ""}" data-cache-book="${b.id}">
+                    ${isCached ? "清理" : (dlPct ? "缓存中" : "下载")}
+                  </button>
+                </div>`;
+            }).join("")}
+          </div>
+
+          <div class="ios-group-title">已从书架移除（本机隐藏）</div>
+          <div class="ios-group">
+            ${hiddenBooks.length === 0 ? `
+              <div class="ios-row">
+                <span style="color:#71717a;">暂无隐藏书籍（移除书籍不会删除云端原文件）</span>
+              </div>` : hiddenBooks.map(b => `
+              <div class="ios-row">
+                <div>
+                  <div>${b.title}</div>
+                  <div class="ios-row-sub">云端原文件仍在 · 刷新列表时自动过滤</div>
+                </div>
+                <button class="ios-link-btn" data-restore-book="${b.id}">恢复</button>
+              </div>`).join("")}
+          </div>
+
+          <div class="ios-group-title">播放器记忆偏好</div>
+          <div class="ios-group">
+            <div class="ios-row">
+              <span>上次选择的显示模式（换书沿用）</span>
+              <strong style="color:#52525b;">${state.displayMode === "transcript" ? "动态原文" : "封面"}</strong>
+            </div>
+            <div class="ios-row">
+              <span>默认播放倍速</span>
+              <strong style="color:#52525b;">${formatSpeed(state.speed)}</strong>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("setDriveBtn").onclick = () => {
+          ui.drivePickerOpen = true;
+          renderOverlays();
+        };
+        const syncBtn = document.getElementById("setSyncNow");
+        if (syncBtn) syncBtn.onclick = triggerCloudSync;
+        const discBtn = document.getElementById("setDisconnect");
+        if (discBtn) {
+          discBtn.onclick = () => {
+            state.driveConnected = false;
+            state.isPlaying = false;
+            state.playerOpen = false;
+            ui.settingsOpen = false;
+            saveState();
+            renderAll();
+          };
+        }
+
+        container.querySelectorAll("[data-cache-book]").forEach(btn => {
+          btn.onclick = () => {
+            const bid = btn.dataset.cacheBook;
+            if (state.cacheStatus[bid] === "cached") {
+              state.cacheStatus[bid] = "cloud";
+              saveState();
+              showToast(`已清理《${getBook(bid).title}》缓存`);
+              renderAll();
+            } else {
+              startDownloadBook(bid);
+            }
+          };
+        });
+
+        container.querySelectorAll("[data-restore-book]").forEach(btn => {
+          btn.onclick = () => {
+            const bid = btn.dataset.restoreBook;
+            state.hiddenBookIds = state.hiddenBookIds.filter(id => id !== bid);
+            saveState();
+            showToast(`已将《${getBook(bid).title}》恢复到书架`);
+            renderAll();
+          };
+        });
+      }
+
+      function renderInspector() {
+        document.getElementById("toggleOffline").classList.toggle("on", state.offline);
+        document.getElementById("toggleDrive").classList.toggle("on", state.driveConnected);
+        document.getElementById("monDisplayMode").textContent = state.displayMode === "transcript" ? "动态原文模式" : "封面模式";
+        document.getElementById("monSpeedSleep").textContent = `${formatSpeed(state.speed)} · ${SLEEP_MODES[state.sleepIndex].label}`;
+
+        const monList = document.getElementById("monBookProgress");
+        monList.innerHTML = BOOKS_CATALOG.map(b => {
+          const { chapter, timeSec } = getBookProgress(b.id);
+          const hidden = state.hiddenBookIds.includes(b.id);
+          const cached = state.cacheStatus[b.id] === "cached";
+          return `
+            <div class="progress-item">
+              <strong>${b.title} ${hidden ? "(已隐藏)" : ""}</strong>
+              <span>${chapter.indexLabel} ${formatTime(timeSec)} · ${cached ? "已缓存" : "仅云端"}</span>
+            </div>`;
+        }).join("");
+      }
+
+      function renderAll() {
+        renderLibrary();
+        renderPlayerFull();
+        renderOverlays();
+        renderStatusBar();
+        renderInspector();
+      }
+
+      function triggerCloudSync() {
+        if (!state.driveConnected) {
+          showToast("请先连接 Google Drive");
+          return;
+        }
+        if (state.offline) {
+          showToast("当前离线，无法刷新云端书架");
+          return;
+        }
+        const btn = document.getElementById("btnSyncDrive");
+        btn.classList.add("spinning");
+        setTimeout(() => {
+          btn.classList.remove("spinning");
+          state.lastSyncTime = "刚刚";
+          const hiddenCount = state.hiddenBookIds.length;
+          ui.syncBannerMsg = hiddenCount > 0
+            ? `已同步云端书架 · 已自动过滤 ${hiddenCount} 本本机隐藏书籍`
+            : "已同步 Google Drive 书架（4 本书）";
+          saveState();
+          showToast(ui.syncBannerMsg);
+          renderAll();
+        }, 620);
+      }
+
+      // ========================
+      // EVENT LISTENERS
+      // ========================
+      document.getElementById("btnSyncDrive").onclick = triggerCloudSync;
+      document.getElementById("btnOpenSettings").onclick = () => {
+        ui.settingsOpen = true;
+        renderOverlays();
+      };
+      document.getElementById("btnCloseSettings").onclick = () => {
+        ui.settingsOpen = false;
+        renderOverlays();
+      };
+
+      document.getElementById("miniPlayer").onclick = (e) => {
+        if (e.target.closest("#miniPlayBtn")) return;
+        state.playerOpen = true;
+        renderAll();
+        setTimeout(() => scrollActiveCueIntoView(true), 120);
+      };
+
+      document.getElementById("miniPlayBtn").onclick = (e) => {
+        e.stopPropagation();
+        if (!canPlayBook(state.activeBookId)) {
+          showToast("本书未缓存，离线无法播放");
+          return;
+        }
+        state.isPlaying = !state.isPlaying;
+        renderAll();
+      };
+
+      document.getElementById("btnClosePlayer").onclick = () => {
+        state.playerOpen = false;
+        renderAll();
+      };
+
+      document.getElementById("playerTopCenter").onclick = () => {
+        ui.tocOpen = true;
+        renderOverlays();
+      };
+
+      document.getElementById("coverSubPill").onclick = () => {
+        ui.tocOpen = true;
+        renderOverlays();
+      };
+
+      document.getElementById("coverLivePreview").onclick = () => {
+        state.displayMode = "transcript";
+        ui.userScrolledTranscript = false;
+        saveState();
+        renderAll();
+        setTimeout(() => scrollActiveCueIntoView(true), 60);
+      };
+
+      document.getElementById("btnPlayerMore").onclick = () => {
+        ui.actionBookId = state.activeBookId;
+        renderOverlays();
+      };
+
+      document.getElementById("btnPlayPause").onclick = () => {
+        if (!canPlayBook(state.activeBookId)) {
+          showToast("本书未缓存，离线无法播放");
+          return;
+        }
+        state.isPlaying = !state.isPlaying;
+        renderAll();
+      };
+
+      document.getElementById("btnRewind15").onclick = () => {
+        const { timeSec } = getBookProgress(state.activeBookId);
+        seekTo(timeSec - 15);
+      };
+
+      document.getElementById("btnForward30").onclick = () => {
+        const { timeSec } = getBookProgress(state.activeBookId);
+        seekTo(timeSec + 30);
+      };
+
+      document.getElementById("btnSpeed").onclick = () => {
+        const idx = SPEEDS.indexOf(state.speed);
+        state.speed = SPEEDS[(idx + 1) % SPEEDS.length];
+        saveState();
+        showToast(`播放倍速 ${formatSpeed(state.speed)}`);
+        renderPlayerFull();
+        renderInspector();
+      };
+
+      document.getElementById("btnSleep").onclick = () => {
+        state.sleepIndex = (state.sleepIndex + 1) % SLEEP_MODES.length;
+        saveState();
+        showToast(`睡眠定时：${SLEEP_MODES[state.sleepIndex].label}`);
+        renderPlayerFull();
+        renderInspector();
+      };
+
+      document.getElementById("btnToggleTranscript").onclick = () => {
+        state.displayMode = state.displayMode === "cover" ? "transcript" : "cover";
+        ui.userScrolledTranscript = false;
+        saveState();
+        renderPlayerFull();
+        renderInspector();
+        if (state.displayMode === "transcript") {
+          setTimeout(() => scrollActiveCueIntoView(true), 50);
+        }
+      };
+
+      document.getElementById("btnPlayerCache").onclick = () => {
+        const bid = state.activeBookId;
+        if (state.cacheStatus[bid] === "cached") {
+          showToast(`《${getBook(bid).title}》已离线缓存`);
+        } else {
+          startDownloadBook(bid);
+        }
+      };
+
+      document.getElementById("btnOpenToc").onclick = () => {
+        ui.tocOpen = true;
+        renderOverlays();
+      };
+
+      document.getElementById("btnCloseToc").onclick = () => {
+        ui.tocOpen = false;
+        renderOverlays();
+      };
+
+      document.getElementById("btnCancelAction").onclick = () => {
+        ui.actionBookId = null;
+        renderOverlays();
+      };
+
+      document.getElementById("sheetBackdrop").onclick = () => {
+        ui.tocOpen = false;
+        ui.actionBookId = null;
+        ui.drivePickerOpen = false;
+        renderOverlays();
+      };
+
+      document.getElementById("btnConfirmDriveFolder").onclick = () => {
+        state.driveFolder = ui.selectedDriveFolder;
+        state.driveConnected = true;
+        state.lastSyncTime = "刚刚";
+        ui.drivePickerOpen = false;
+        saveState();
+        showToast(`已加载 ${state.driveFolder}`);
+        renderAll();
+      };
+
+      // Interactive Scrubber (click + drag)
+      const scrubberWrap = document.getElementById("scrubberWrap");
+      let draggingScrubber = false;
+      function scrubFromEvent(e) {
+        const rect = document.getElementById("scrubberTrack").getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const { chapter } = getBookProgress(state.activeBookId);
+        seekTo(ratio * chapter.durationSec);
+      }
+      scrubberWrap.addEventListener("mousedown", (e) => { draggingScrubber = true; scrubFromEvent(e); });
+      window.addEventListener("mousemove", (e) => { if (draggingScrubber) scrubFromEvent(e); });
+      window.addEventListener("mouseup", () => { draggingScrubber = false; });
+      scrubberWrap.addEventListener("touchstart", (e) => { draggingScrubber = true; scrubFromEvent(e); }, { passive: true });
+      window.addEventListener("touchmove", (e) => { if (draggingScrubber) scrubFromEvent(e); }, { passive: true });
+      window.addEventListener("touchend", () => { draggingScrubber = false; });
+
+      // Detect manual scroll in transcript -> show "回到当前句"
+      const transcriptScroll = document.getElementById("transcriptScroll");
+      transcriptScroll.addEventListener("wheel", () => {
+        if (state.displayMode === "transcript") {
+          ui.userScrolledTranscript = true;
+          updatePlaybackTickUI();
+        }
+      }, { passive: true });
+      transcriptScroll.addEventListener("touchmove", () => {
+        if (state.displayMode === "transcript") {
+          ui.userScrolledTranscript = true;
+          updatePlaybackTickUI();
+        }
+      }, { passive: true });
+
+      document.getElementById("btnRecenter").onclick = () => {
+        ui.userScrolledTranscript = false;
+        scrollActiveCueIntoView(false);
+        updatePlaybackTickUI();
+      };
+
+      // Inspector Quick Actions
+      document.getElementById("qaShelf").onclick = () => {
+        state.driveConnected = true;
+        state.playerOpen = false;
+        ui.tocOpen = false;
+        ui.settingsOpen = false;
+        renderAll();
+      };
+
+      document.getElementById("qaCoverPlayer").onclick = () => {
+        state.driveConnected = true;
+        ui.tocOpen = false;
+        ui.settingsOpen = false;
+        openBookInPlayer("systems", { displayMode: "cover", autoPlay: true, silent: true });
+      };
+
+      document.getElementById("qaTranscriptPlayer").onclick = () => {
+        state.driveConnected = true;
+        ui.tocOpen = false;
+        ui.settingsOpen = false;
+        openBookInPlayer("systems", { chapterId: "sys-ch2", timeSec: 33, displayMode: "transcript", autoPlay: true, silent: true });
+      };
+
+      document.getElementById("qaToc").onclick = () => {
+        state.driveConnected = true;
+        ui.settingsOpen = false;
+        openBookInPlayer("systems", { autoPlay: false, silent: true });
+        ui.tocOpen = true;
+        renderOverlays();
+      };
+
+      document.getElementById("qaNoTimestamps").onclick = () => {
+        state.driveConnected = true;
+        state.offline = false;
+        ui.tocOpen = false;
+        ui.settingsOpen = false;
+        openBookInPlayer("sapiens", { chapterId: "sap-ch2", timeSec: 12, displayMode: "transcript", autoPlay: true, silent: true });
+        showToast("当前为无时间轴章节的纯文本降级展示");
+      };
+
+      document.getElementById("qaSettings").onclick = () => {
+        state.playerOpen = false;
+        ui.tocOpen = false;
+        ui.settingsOpen = true;
+        renderAll();
+      };
+
+      document.getElementById("toggleOffline").onclick = () => {
+        state.offline = !state.offline;
+        if (state.offline && state.activeBookId && !canPlayBook(state.activeBookId)) {
+          state.isPlaying = false;
+          state.playerOpen = false;
+          showToast("已离线，当前云端书籍已暂停");
+        } else {
+          showToast(state.offline ? "已切换到离线模式" : "已恢复网络连接");
+        }
+        saveState();
+        renderAll();
+      };
+
+      document.getElementById("toggleDrive").onclick = () => {
+        state.driveConnected = !state.driveConnected;
+        if (!state.driveConnected) {
+          state.isPlaying = false;
+          state.playerOpen = false;
+          ui.tocOpen = false;
+        }
+        saveState();
+        renderAll();
+      };
+
+      document.getElementById("btnSimRefresh").onclick = () => {
+        state.playerOpen = false;
+        ui.settingsOpen = false;
+        ui.tocOpen = false;
+        renderAll();
+        triggerCloudSync();
+      };
+
+      document.getElementById("btnResetProto").onclick = () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        state = defaultState();
+        ui.tocOpen = false;
+        ui.settingsOpen = false;
+        ui.actionBookId = null;
+        ui.drivePickerOpen = false;
+        ui.syncBannerMsg = "";
+        ui.userScrolledTranscript = false;
+        renderAll();
+        showToast("已重置全部原型状态");
+      };
+
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

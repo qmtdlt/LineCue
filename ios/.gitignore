@@ -1,0 +1,7 @@
+xcuserdata/
+DerivedData/
+.build/
+build/
+*.xcuserstate
+Local.xcconfig
+GoogleService-Info*.plist

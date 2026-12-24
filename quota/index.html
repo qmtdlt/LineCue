@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>API 余额 · 随句 LineCue</title>
+  <link rel="icon" href="assets/linecue.png">
+  <link rel="stylesheet" href="dashboard.css">
+  <script defer src="parse.js"></script>
+  <script defer src="details.js"></script>
+  <script defer src="sync.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand"><img src="assets/linecue.png" alt="" width="34" height="34">随句 <span>LineCue</span></div>
+      <button class="quiet" id="privacy"><img src="assets/eye-off.svg" alt=""><span>隐藏金额</span></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <h1>API 余额</h1>
+      <button id="refresh"><img src="assets/refresh.svg" alt=""><span>刷新余额</span></button>
+    </div>
+    <noscript>请启用 JavaScript 查看 API 余额。</noscript>
+    <div class="cards">
+      <article id="openai" aria-label="OpenAI"></article>
+      <article id="gemini" aria-label="Gemini"></article>
+    </div>
+    <section id="breakdown" hidden>
+      <div class="heading"><h2>额度明细</h2><span>按到期日排序</span></div>
+      <div class="list" id="rows"></div>
+    </section>
+    <footer>
+      <span><img src="assets/lock.svg" alt="">仅保存在本机浏览器</span>
+      <button class="quiet" id="import">从账单导入</button>
+    </footer>
+    <p role="status" id="status"></p>
+  </main>
+
+  <template id="card">
+    <div class="provider">
+      <h2><img class="logo" alt=""><span></span></h2>
+      <a class="bill" target="_blank" rel="noopener noreferrer">官方账单<img src="assets/arrow-up-right.svg" alt=""></a>
+    </div>
+    <div class="label"><span></span><strong hidden></strong></div>
+    <div class="value"></div>
+    <p class="caption"></p>
+    <p class="stamp"></p>
+  </template>
+  <template id="row">
+    <div class="row">
+      <div class="name"><img class="logo" alt=""><span></span></div>
+      <div class="remaining"><div class="numbers"><b></b><span></span></div><progress></progress></div>
+      <div class="expiry"><time></time><span></span></div>
+    </div>
+  </template>
+  <dialog aria-labelledby="dialog-title">
+    <div class="heading">
+      <h2 id="dialog-title">从账单导入</h2>
+      <button class="quiet" id="close" aria-label="关闭"><img src="assets/x.svg" alt=""></button>
+    </div>
+    <div class="choices">
+      <button data-provider="openai">OpenAI</button>
+      <button data-provider="gemini">Gemini</button>
+    </div>
+    <p>打开<a id="source" target="_blank" rel="noopener noreferrer">官方账单</a>，复制含余额标题和金额的文字，粘贴到下方。请勿粘贴密钥或付款信息。</p>
+    <textarea aria-label="账单余额文字" rows="5" autocomplete="off" spellcheck="false" maxlength="50000"></textarea>
+    <p role="alert" id="hint"></p>
+    <button id="save">更新本机记录</button>
+  </dialog>
+</body>
+</html>

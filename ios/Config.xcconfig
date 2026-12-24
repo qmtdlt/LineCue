@@ -1,0 +1,4 @@
+// Override these settings locally to enable Google Drive.
+GOOGLE_CLIENT_ID =
+GOOGLE_REVERSED_CLIENT_ID = com.qmtdlt.LineCue.unconfigured
+#include? "Local.xcconfig"

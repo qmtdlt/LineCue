@@ -1,0 +1,91 @@
+name: LineCue
+options:
+  bundleIdPrefix: com.qmtdlt
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: zh-Hans
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+  xcodeVersion: "16.0"
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS.git
+    exactVersion: 10.1.0
+targets:
+  LineCue:
+    type: application
+    platform: iOS
+    sources:
+      - LineCue
+    dependencies:
+      - package: GoogleSignIn
+        product: GoogleSignIn
+    postBuildScripts:
+      - name: Include local Debug samples
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          dest="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/LineCuePreview"
+          if [ -d "$dest" ]; then /bin/rm -rf "$dest"; fi
+          if [ "$CONFIGURATION" != Debug ] || [ -z "${LINECUE_SAMPLE_DIR:-}" ]; then exit 0; fi
+          if [ ! -d "$LINECUE_SAMPLE_DIR" ]; then exit 0; fi
+          for title in 岛上 山间来信; do
+            source="$LINECUE_SAMPLE_DIR/$title"
+            if [ ! -f "$source/book.json" ]; then continue; fi
+            /bin/mkdir -p "$dest/$title/audio" "$dest/$title/text"
+            for file in book.json source.epub audio/01.m4a audio/02.m4a text/01.json text/02.json; do
+              /bin/cp -p "$source/$file" "$dest/$title/$file"
+            done
+          done
+    configFiles:
+      Debug: Config.xcconfig
+      Release: Config.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qmtdlt.LineCue
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_PREVIEWS: YES
+    info:
+      path: LineCue/Info.plist
+      properties:
+        CFBundleDisplayName: 随句
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        GIDClientID: "$(GOOGLE_CLIENT_ID)"
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - "$(GOOGLE_REVERSED_CLIENT_ID)"
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+  LineCueTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [LineCueTests]
+    dependencies:
+      - target: LineCue
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qmtdlt.LineCueTests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  LineCue:
+    build:
+      targets:
+        LineCue: all
+        LineCueTests: [test]
+    test:
+      targets: [LineCueTests]
