@@ -1,0 +1,46 @@
+name: 部署随句官网
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 收集公开页面和演示资源
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -L site
+          mkdir "$RUNNER_TEMP/pages"
+          for file in index.html style.css demo.js story-clock.js icon.png island.mp3 book{0..5}.jpg linecue-share.png; do
+            [[ -f "site/$file" && -s "site/$file" && ! -L "site/$file" ]]
+            cp "site/$file" "$RUNNER_TEMP/pages/"
+          done
+          ls -lh "$RUNNER_TEMP/pages"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

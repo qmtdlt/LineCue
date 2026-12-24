@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>随句 LineCue · 私人有声书播放器</title>
+<link rel="canonical" href="https://qmtdlt.github.io/LineCue/">
+<meta name="description" content="用自己的 EPUB 制作有声书，存进 Google Drive。在 iPhone 上边听边看原文，想重听哪一句就点哪一句。">
+<meta property="og:title" content="随句 LineCue · 免费开源的 iPhone 听书 App">
+<meta property="og:description" content="用自己的 EPUB 制作有声书，存进 Google Drive。在 iPhone 上边听边看原文，想重听哪一句就点哪一句。">
+<meta property="og:url" content="https://qmtdlt.github.io/LineCue/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://qmtdlt.github.io/LineCue/linecue-share.png">
+<meta property="og:image:alt" content="随句的书架和《岛上》播放界面">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="随句 LineCue">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="随句 LineCue · 免费开源的 iPhone 听书 App">
+<meta name="twitter:description" content="用自己的 EPUB 制作有声书，存进 Google Drive。在 iPhone 上边听边看原文，想重听哪一句就点哪一句。">
+<meta name="twitter:image" content="https://qmtdlt.github.io/LineCue/linecue-share.png">
+<meta name="twitter:image:alt" content="随句的书架和《岛上》播放界面">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<section id="top">
+<header><a class="logo" href="#top"><img src="icon.png" width="39" height="39" alt="">随句 <span>LineCue</span></a>
+<a class="git" href="https://github.com/qmtdlt/LineCue" target="_blank" rel="noopener"><i data-icon="git"></i> GitHub <i data-icon="arrow"></i></a></header>
+<svg id="waves" preserveAspectRatio="none" viewBox="0 0 1500 450" aria-hidden="true"></svg>
+<div class="hero">
+<div class="headline">
+<h1><span class="preface">不知道你有没有想过，</span>能有一个像<br><em>Apple Music</em> 那样<br>精致的听书 App。</h1>
+<button id="watch"><i data-icon="play"></i>观看演示 <span>01:05</span></button>
+</div>
+<button id="poster" aria-label="观看随句演示，约一分钟"><span id="mock" aria-hidden="true"></span></button>
+</div>
+<a class="down" href="#about" aria-label="继续阅读"><i data-icon="down"></i></a>
+</section>
+<section id="about">
+<div class="copy">
+<div class="after"><img src="icon.png" width="58" height="58" alt=""><button id="again"><i data-icon="replay"></i>重播演示</button></div>
+<h2>它叫随句，<br>免费，开源。</h2>
+<p>如果你订阅了 ChatGPT Pro 或者 Google AI Pro，每个月赠送的 API 额度，正好可以用来制作有声书。</p>
+<p>把你手里的 EPUB 电子书发给 Agent，选择 OpenAI 或者 Gemini，再挑一个自己喜欢的声音。</p>
+</div>
+<div class="handoff" aria-hidden="true">
+<div><i data-icon="computer"></i></div><b></b><div><i data-icon="cloud"></i></div><b></b><div><i data-icon="mobile"></i></div>
+</div>
+<div class="copy">
+<p>电脑端的 Skill 会负责制作有声书，并自动同步到你的 Google Drive。</p>
+<p>手机上的随句直接连接 Google Drive，读取制作好的有声书。</p>
+<p>不需要自己搭建服务器，也不需要额外订阅听书平台。</p>
+<p class="last">利用自己已有的电子书、电脑、云盘和 AI 会员赠送的额度，就可以拥有一个属于自己的有声书库。</p>
+<a class="source" href="https://github.com/qmtdlt/LineCue" target="_blank" rel="noopener"><i data-icon="git"></i>随句 LineCue · GitHub<i data-icon="arrow"></i></a>
+</div>
+</section>
+</main>
+<dialog id="viewer" aria-label="随句 · 产品演示">
+<div class="stage" id="stage"><div id="camera" aria-hidden="true"></div></div>
+<div id="caption"></div><div class="legend"><span>随句 · 产品演示</span><small></small></div>
+<button id="close" aria-label="关闭演示" title="关闭 (Esc)"><i data-icon="close"></i></button>
+<nav id="toolbar" aria-label="演示播放控制">
+<button id="toggle" aria-label="播放"></button>
+<span id="time">00:00</span>
+<div id="scrub"><div id="marks"></div><input aria-label="演示进度" type="range" min="0" max="65" step="0.01" value="0"></div><span class="length">01:05</span>
+<button id="skip" aria-label="下一镜" title="下一镜"></button>
+<button id="volume" aria-label="静音"></button>
+<button id="cc" aria-label="隐藏字幕" title="字幕" aria-pressed="true">CC</button><button id="expand" aria-label="全屏" title="全屏"></button>
+</nav>
+<div id="alert" role="status"></div>
+<audio id="sound" preload="auto" src="island.mp3"></audio>
+</dialog>
+<script src="story-clock.js"></script><script src="demo.js"></script>
+</body></html>
