@@ -1,0 +1,4 @@
+interface:
+  display_name: "随句有声书制作"
+  short_description: "解析 EPUB，先选 OpenAI 或 Gemini，再试听选声并制作随句有声书"
+  default_prompt: "用 $linecue-producer 将这本 EPUB 制作成随句有声书。先看正文语言，让我选 OpenAI 或 Gemini，再试听选声。"

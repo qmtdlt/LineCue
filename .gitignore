@@ -1,0 +1,21 @@
+# Local development
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+# Private inputs, cached production data and credentials
+.env
+.env.*
+*.epub
+*.mp3
+*.wav
+*.pcm
+*.m4a
+*.flac
+*.aac
+.linecue/
+.linecue-producer/
+credentials*.json
+token.json

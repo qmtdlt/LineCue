@@ -1,0 +1,4 @@
+filelock>=3.16,<4
+lxml>=5.3,<7
+Pillow>=11,<14
+websockets>=15,<18
