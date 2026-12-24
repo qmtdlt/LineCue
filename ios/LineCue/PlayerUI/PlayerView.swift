@@ -16,12 +16,15 @@ struct PlayerView: View {
         Group {
             if let book = player.book, let chapter = player.chapter {
                 GeometryReader { size in
+                    let sidePadding: CGFloat = size.size.width < 375 ? 16 : 22
                     VStack(spacing: 8) {
                         header(book, chapter)
+                            .padding(.horizontal, sidePadding)
                         if showTranscript {
                             TranscriptStage(
                                 book: book,
                                 chapter: chapter,
+                                horizontalPadding: sidePadding,
                                 following: $following,
                                 clipRecorder: clipRecorder,
                                 onShareClip: { artifact in sharingClip = artifact },
@@ -36,15 +39,16 @@ struct PlayerView: View {
                             CoverStage(book: book, chapter: chapter, openContents: { contents = book }) {
                                 switchMode()
                             }
+                            .padding(.horizontal, sidePadding)
                         }
                         VStack(spacing: size.size.height < 650 ? 8 : 14) {
                             PlaybackControls(chapter: chapter, following: $following)
                                 .id(chapter.id)
                             utilityBar(book)
                         }
+                        .padding(.horizontal, sidePadding)
                         .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, size.size.width < 375 ? 16 : 22)
                     .padding(.top, 4)
                     .padding(.bottom, size.safeAreaInsets.bottom == 0 ? 12 : 2)
                 }

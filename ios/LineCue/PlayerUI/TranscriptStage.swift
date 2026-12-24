@@ -5,10 +5,13 @@ struct TranscriptStage: View {
     @Environment(Playback.self) private var player
     let book: Book
     let chapter: Chapter
+    let horizontalPadding: CGFloat
     @Binding var following: Bool
     let clipRecorder: ClipRecorder
     let onShareClip: (ClipArtifact) -> Void
     let onPreviewClip: (ClipArtifact) -> Void
+
+    @State private var edgeHintTrigger = 0
 
     var body: some View {
         VStack(spacing: 10) {
@@ -24,15 +27,21 @@ struct TranscriptStage: View {
                 .lineLimit(1)
                 Spacer()
             }
+            .padding(.horizontal, horizontalPadding)
             Divider()
+                .padding(.horizontal, horizontalPadding)
             if player.isLoading {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !player.cues.isEmpty {
                 FollowAlong(cues: player.cues, chapter: chapter, active: player.currentCue,
-                            focus: player.readingPosition, following: $following)
+                            focus: player.readingPosition, following: $following,
+                            onUserScroll: { edgeHintTrigger += 1 })
+                    .padding(.horizontal, horizontalPadding)
                     .overlay {
                         ClipRecordingOverlay(
                             book: book,
+                            horizontalPadding: horizontalPadding,
+                            edgeHintTrigger: edgeHintTrigger,
                             recorder: clipRecorder,
                             onOpenShare: onShareClip,
                             onOpenPreview: onPreviewClip
@@ -45,12 +54,14 @@ struct TranscriptStage: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .padding(.horizontal, horizontalPadding)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
                         ForEach(paragraphs.indices, id: \.self) { index in
                             Text(paragraphs[index]).font(.body).lineSpacing(7)
                         }
                     }
+                    .padding(.horizontal, horizontalPadding)
                 }
             } else {
                 Text("本章暂无原文").foregroundStyle(.secondary)
@@ -76,6 +87,7 @@ private struct FollowAlong: View {
     let active: Cue?
     let focus: Cue?
     @Binding var following: Bool
+    let onUserScroll: () -> Void
 
     @State private var turn: SentenceTurn?
     @State private var rowHeight: CGFloat = 0
@@ -103,7 +115,10 @@ private struct FollowAlong: View {
                     .init(color: .black, location: 0.78), .init(color: .clear, location: 1)
                 ], startPoint: .top, endPoint: .bottom))
                 .onScrollPhaseChange { _, phase in
-                    if phase == .interacting { following = false }
+                    if phase == .interacting {
+                        following = false
+                        onUserScroll()
+                    }
                 }
                 .onChange(of: following ? focus?.id : nil, initial: true) { previous, current in
                     if let current { follow(current, continuing: previous != nil, in: reader) }

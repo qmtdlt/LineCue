@@ -1,14 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// Overlays the scrolling transcript stage with:
-/// 1. Right-edge swipe-left gesture ("一滑即录") to start recording the transcript region.
-/// 2. Red framing border + docked recording pill ("右滑结束") while recording.
-/// 3. Bottom-left iOS screenshot-style floating video preview box with one-tap Share & Save.
+/// Overlays the full-width transcript band with:
+/// 1. Physical right-edge swipe-left zone (flush to screen bezel, narrow inward footprint, full vertical height).
+/// 2. Sculpted bezel record tab that auto-fades after 2s and reappears on user scroll.
+/// 3. Red framing border + docked recording pill ("右滑结束") while recording.
+/// 4. Bottom-left iOS screenshot-style floating video preview box above playback controls.
 struct ClipRecordingOverlay: View {
     @Environment(Playback.self) private var player
     @Environment(Library.self) private var library
     let book: Book
+    let horizontalPadding: CGFloat
+    let edgeHintTrigger: Int
     let recorder: ClipRecorder
     let onOpenShare: (ClipArtifact) -> Void
     let onOpenPreview: (ClipArtifact) -> Void
@@ -19,12 +22,17 @@ struct ClipRecordingOverlay: View {
     @State private var stopThresholdCrossed = false
     @State private var flashOpacity: Double = 0
     @State private var pulse = false
+    @State private var showEdgeHint = true
+    @State private var fadeTask: Task<Void, Never>?
 
-    private let armThreshold: CGFloat = 56
+    private let armThreshold: CGFloat = 52
     private let stopThreshold: CGFloat = 44
+    /// Width extending inward past the screen's outer horizontal margin (narrow to avoid blocking sentence taps).
+    private let inwardHitWidth: CGFloat = 12
 
     private var themeUIColor: UIColor { UIColor(library.theme(for: book)) }
     private var bookCoverImage: UIImage? { library.artwork[book.id] }
+    private var frameInset: CGFloat { max(8, horizontalPadding - 8) }
 
     var body: some View {
         ZStack {
@@ -33,6 +41,7 @@ struct ClipRecordingOverlay: View {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .stroke(Color.red.opacity(0.9), lineWidth: 2)
                     .shadow(color: .red.opacity(0.28), radius: 10)
+                    .padding(.horizontal, frameInset)
                     .allowsHitTesting(false)
             } else if armPull > 6 {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -40,6 +49,7 @@ struct ClipRecordingOverlay: View {
                         armThresholdCrossed ? Color.red.opacity(0.85) : Color.white.opacity(0.35),
                         lineWidth: 1.5
                     )
+                    .padding(.horizontal, frameInset)
                     .allowsHitTesting(false)
             }
 
@@ -47,6 +57,7 @@ struct ClipRecordingOverlay: View {
             if flashOpacity > 0 {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(.white.opacity(flashOpacity))
+                    .padding(.horizontal, frameInset)
                     .allowsHitTesting(false)
             }
 
@@ -58,14 +69,14 @@ struct ClipRecordingOverlay: View {
                         Spacer()
                     }
                     .padding(.top, 8)
-                    .padding(.leading, 8)
+                    .padding(.leading, frameInset + 8)
                     Spacer()
                 }
                 .allowsHitTesting(false)
                 .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .topLeading)))
             }
 
-            // 4. Right-edge swipe-left trigger zone (when not currently recording)
+            // 4. Right-edge swipe-left trigger zone (flush to physical right screen bezel)
             if !recorder.isRecording && recorder.canRecord(player: player) {
                 HStack {
                     Spacer()
@@ -78,29 +89,28 @@ struct ClipRecordingOverlay: View {
                 HStack {
                     Spacer()
                     armingCapsule
-                        .padding(.trailing, 8)
-                        .offset(x: max(0, 44 - armPull * 0.72))
+                        .padding(.trailing, 10)
+                        .offset(x: max(0, 42 - armPull * 0.72))
                 }
                 .allowsHitTesting(false)
             }
 
-            // 6. Docked right-edge recording widget (swipe right to finish)
+            // 6. Docked right-edge recording widget (flush to bezel, swipe right to finish)
             if recorder.isRecording {
                 HStack {
                     Spacer()
                     recordingDockedWidget
-                        .padding(.trailing, 6)
                 }
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
 
-            // 7. Bottom-left floating video preview box (cleanly inside transcript stage, above controls)
+            // 7. Bottom-left floating video preview box (inside transcript stage, cleanly above controls)
             if recorder.isExporting || recorder.activeArtifact != nil {
                 VStack {
                     Spacer()
                     HStack {
                         floatingPreviewCard
-                            .padding(.leading, 6)
+                            .padding(.leading, frameInset + 4)
                             .padding(.bottom, 8)
                         Spacer()
                     }
@@ -131,14 +141,44 @@ struct ClipRecordingOverlay: View {
         }
         .animation(.spring(response: 0.34, dampingFraction: 0.84), value: recorder.phase)
         .animation(.easeOut(duration: 0.22), value: recorder.toastMessage)
+        .onAppear {
+            wakeEdgeHintBriefly()
+        }
+        .onChange(of: edgeHintTrigger) { _, _ in
+            guard !recorder.isRecording else { return }
+            wakeEdgeHintBriefly()
+        }
         .onChange(of: recorder.isRecording) { _, isRec in
             if isRec {
+                fadeTask?.cancel()
                 pulse = false
                 withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
                     pulse = true
                 }
             } else {
                 pulse = false
+                wakeEdgeHintBriefly()
+            }
+        }
+        .onDisappear {
+            fadeTask?.cancel()
+        }
+    }
+
+    // MARK: - 2-Second Auto-Fade Edge Hint Logic
+
+    private func wakeEdgeHintBriefly() {
+        fadeTask?.cancel()
+        withAnimation(.easeOut(duration: 0.22)) {
+            showEdgeHint = true
+        }
+        fadeTask = Task {
+            try? await Task.sleep(for: .seconds(2.0))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                withAnimation(.easeOut(duration: 0.45)) {
+                    showEdgeHint = false
+                }
             }
         }
     }
@@ -146,26 +186,31 @@ struct ClipRecordingOverlay: View {
     // MARK: - Subviews
 
     private var rightEdgeTrigger: some View {
-        ZStack(alignment: .trailing) {
+        let stripWidth = horizontalPadding + inwardHitWidth
+        let hintVisible = showEdgeHint && armPull <= 4
+
+        return ZStack(alignment: .trailing) {
+            // Invisible hit strip flush against the physical right edge of the iPhone,
+            // spanning slightly taller vertically while staying narrow inward.
             Color.clear
-                .frame(width: 34)
+                .frame(width: stripWidth)
+                .frame(maxHeight: .infinity)
+                .padding(.vertical, -14)
                 .contentShape(Rectangle())
-            HStack(spacing: 2) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(armPull > 4 ? 0.1 : 0.42))
-                Capsule()
-                    .fill(.white.opacity(armPull > 4 ? 0.65 : 0.35))
-                    .frame(width: 4, height: 46)
-            }
-            .padding(.trailing, 2)
-            .allowsHitTesting(false)
+
+            // Redesigned sculpted bezel record tab (fades out after 2s, wakes on scroll)
+            bezelRecordTab
+                .opacity(hintVisible ? 1 : 0)
+                .offset(x: hintVisible ? 0 : 10)
+                .allowsHitTesting(false)
         }
         .gesture(
-            DragGesture(minimumDistance: 10)
+            DragGesture(minimumDistance: 6, coordinateSpace: .global)
                 .onChanged { value in
                     let dx = -value.translation.width
-                    guard dx > 0, dx > abs(value.translation.height) * 0.8 || armPull > 8 else { return }
+                    let dy = abs(value.translation.height)
+                    guard dx > 0, (dx > dy * 0.65 || armPull > 6) else { return }
+                    fadeTask?.cancel()
                     armPull = min(110, dx)
                     let crossed = armPull >= armThreshold
                     if crossed != armThresholdCrossed {
@@ -183,6 +228,8 @@ struct ClipRecordingOverlay: View {
                     }
                     if shouldStart {
                         recorder.startRecording(player: player, themeColor: themeUIColor, coverImage: bookCoverImage)
+                    } else {
+                        wakeEdgeHintBriefly()
                     }
                 }
         )
@@ -193,27 +240,66 @@ struct ClipRecordingOverlay: View {
         }
     }
 
+    /// Sleek half-pill bezel tab with concentric red record lens icon (no clumsy chevron).
+    private var bezelRecordTab: some View {
+        let tabShape = UnevenRoundedRectangle(
+            topLeadingRadius: 15,
+            bottomLeadingRadius: 15,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: 0,
+            style: .continuous
+        )
+        return ZStack {
+            tabShape
+                .fill(.ultraThinMaterial)
+                .overlay(tabShape.fill(Color.black.opacity(0.28)))
+                .overlay(
+                    tabShape.stroke(
+                        LinearGradient(
+                            colors: [.white.opacity(0.32), .white.opacity(0.10)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.8
+                    )
+                )
+            // Concentric record lens mark
+            ZStack {
+                Circle()
+                    .stroke(Color.white.opacity(0.75), lineWidth: 1.35)
+                    .frame(width: 15, height: 15)
+                Circle()
+                    .fill(Color(red: 1.0, green: 0.27, blue: 0.23))
+                    .frame(width: 7, height: 7)
+                    .shadow(color: Color.red.opacity(0.55), radius: 3)
+            }
+            .offset(x: 1)
+        }
+        .frame(width: 26, height: 52)
+        .shadow(color: .black.opacity(0.35), radius: 8, x: -2, y: 3)
+    }
+
     private var armingCapsule: some View {
         HStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(Color.red.opacity(armThresholdCrossed ? 0.3 : 0.18))
-                    .frame(width: 30, height: 30)
+                    .stroke(armThresholdCrossed ? Color.red.opacity(0.9) : Color.white.opacity(0.55), lineWidth: 1.6)
+                    .frame(width: 26, height: 26)
                 Circle()
-                    .fill(Color.red)
-                    .frame(width: armThresholdCrossed ? 14 : 11, height: armThresholdCrossed ? 14 : 11)
+                    .fill(Color(red: 1.0, green: 0.27, blue: 0.23))
+                    .frame(width: armThresholdCrossed ? 14 : 10, height: armThresholdCrossed ? 14 : 10)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(armThresholdCrossed ? "松手开始录制" : "继续左滑开始录制")
+                Text(armThresholdCrossed ? "松手开始录制" : "左滑录制原文")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.white)
-                Text("将截取当前滚动原文")
+                Text("生成可分享的有声视频")
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.65))
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
         .background(Color(white: 0.1).opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -242,14 +328,21 @@ struct ClipRecordingOverlay: View {
     }
 
     private var recordingDockedWidget: some View {
-        HStack(spacing: 8) {
+        let dockShape = UnevenRoundedRectangle(
+            topLeadingRadius: 18,
+            bottomLeadingRadius: 18,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: 0,
+            style: .continuous
+        )
+        return HStack(spacing: 8) {
             VStack(spacing: 4) {
                 Button {
                     finishRecordingWithFlash()
                 } label: {
                     ZStack {
                         Circle()
-                            .fill(Color.red)
+                            .fill(Color(red: 1.0, green: 0.27, blue: 0.23))
                             .frame(width: 28, height: 28)
                             .shadow(color: .red.opacity(0.45), radius: 6)
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -274,18 +367,18 @@ struct ClipRecordingOverlay: View {
                     .foregroundStyle(stopThresholdCrossed ? Color.green : Color.red.opacity(0.9))
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
-        .background(Color(white: 0.08).opacity(0.94), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.leading, 11)
+        .padding(.trailing, 12)
+        .padding(.vertical, 10)
+        .background(Color(white: 0.08).opacity(0.94), in: dockShape)
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(stopThresholdCrossed ? Color.green.opacity(0.75) : Color.red.opacity(0.65), lineWidth: 1.2)
+            dockShape.stroke(stopThresholdCrossed ? Color.green.opacity(0.75) : Color.red.opacity(0.65), lineWidth: 1.2)
         )
-        .shadow(color: .black.opacity(0.55), radius: 14, y: 6)
+        .shadow(color: .black.opacity(0.55), radius: 14, x: -3, y: 6)
         .offset(x: stopPush)
         .opacity(max(0.45, 1.0 - Double(stopPush / 120)))
         .gesture(
-            DragGesture(minimumDistance: 8)
+            DragGesture(minimumDistance: 6, coordinateSpace: .global)
                 .onChanged { value in
                     let dx = max(0, value.translation.width)
                     stopPush = min(84, dx)
