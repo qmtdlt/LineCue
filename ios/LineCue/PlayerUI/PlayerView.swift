@@ -7,6 +7,10 @@ struct PlayerView: View {
     @AppStorage("showTranscript") private var showTranscript = false
     @State private var contents: Book?
     @State private var following = true
+    @State private var clipRecorder = ClipRecorder()
+    @State private var sharingClip: ClipArtifact?
+    @State private var previewingClip: ClipArtifact?
+    @State private var resumeAfterPreview = false
 
     var body: some View {
         Group {
@@ -15,8 +19,19 @@ struct PlayerView: View {
                     VStack(spacing: 8) {
                         header(book, chapter)
                         if showTranscript {
-                            TranscriptStage(book: book, chapter: chapter, following: $following)
-                                .id(chapter.id)
+                            TranscriptStage(
+                                book: book,
+                                chapter: chapter,
+                                following: $following,
+                                clipRecorder: clipRecorder,
+                                onShareClip: { artifact in sharingClip = artifact },
+                                onPreviewClip: { artifact in
+                                    resumeAfterPreview = player.isPlaying
+                                    if player.isPlaying { player.pause() }
+                                    previewingClip = artifact
+                                }
+                            )
+                            .id(chapter.id)
                         } else {
                             CoverStage(book: book, chapter: chapter, openContents: { contents = book }) {
                                 switchMode()
@@ -34,7 +49,16 @@ struct PlayerView: View {
                     .padding(.bottom, size.safeAreaInsets.bottom == 0 ? 12 : 2)
                 }
                 .background { playerBackground(library.theme(for: book)) }
-                .onChange(of: chapter.id) { following = true }
+                .onChange(of: chapter.id) {
+                    following = true
+                    if clipRecorder.isRecording { clipRecorder.cancel() }
+                }
+                .onChange(of: showTranscript) { _, visible in
+                    if !visible && clipRecorder.isRecording { clipRecorder.cancel() }
+                }
+                .onDisappear {
+                    clipRecorder.cancel()
+                }
             } else {
                 VStack(spacing: 24) {
                     if player.isLoading {
@@ -59,6 +83,22 @@ struct PlayerView: View {
                 following = true
                 player.play(book, chapter: chapter, at: time)
             }
+        }
+        .sheet(item: $previewingClip, onDismiss: {
+            if resumeAfterPreview {
+                resumeAfterPreview = false
+                player.resume()
+            }
+        }) { artifact in
+            ClipPreviewSheet(artifact: artifact, recorder: clipRecorder)
+        }
+        .sheet(item: $sharingClip) { artifact in
+            ActivityShareSheet(items: [artifact.videoURL]) { completed in
+                if completed {
+                    clipRecorder.showToast("分享完成")
+                }
+            }
+            .presentationDetents([.medium, .large])
         }
     }
 

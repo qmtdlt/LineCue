@@ -70,6 +70,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        NSPhotoLibraryAddUsageDescription: "用于将录制的随句有声原文视频保存到相册。"
   LineCueTests:
     type: bundle.unit-test
     platform: iOS

@@ -11,6 +11,7 @@ final class Playback {
 
     private(set) var book: Book?
     private(set) var chapter: Chapter?
+    private(set) var currentAudioURL: URL?
     private(set) var cues: [Cue] = []
     private(set) var paragraphs: [String] = []
     private(set) var currentCue: Cue?
@@ -64,7 +65,7 @@ final class Playback {
     }
 
     /// A pause has no active cue. Keep the previous line in view until the next one starts.
-    static func cuePair(in cues: [Cue], at time: Double) -> (highlight: Cue?, anchor: Cue?) {
+    nonisolated static func cuePair(in cues: [Cue], at time: Double) -> (highlight: Cue?, anchor: Cue?) {
         var lo = 0, hi = cues.count
         while lo < hi {
             let mid = lo + (hi - lo) / 2
@@ -132,6 +133,7 @@ final class Playback {
     }
 
     private func install(_ media: PreparedChapter) {
+        currentAudioURL = media.audioURL
         cues = media.cues
         paragraphs = media.paragraphs
         updateCues()
@@ -320,6 +322,7 @@ final class Playback {
         seekID = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        currentAudioURL = nil
         cues = []
         paragraphs = []
         currentCue = nil

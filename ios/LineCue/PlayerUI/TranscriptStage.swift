@@ -6,6 +6,9 @@ struct TranscriptStage: View {
     let book: Book
     let chapter: Chapter
     @Binding var following: Bool
+    let clipRecorder: ClipRecorder
+    let onShareClip: (ClipArtifact) -> Void
+    let onPreviewClip: (ClipArtifact) -> Void
 
     var body: some View {
         VStack(spacing: 10) {
@@ -27,6 +30,14 @@ struct TranscriptStage: View {
             } else if !player.cues.isEmpty {
                 FollowAlong(cues: player.cues, chapter: chapter, active: player.currentCue,
                             focus: player.readingPosition, following: $following)
+                    .overlay {
+                        ClipRecordingOverlay(
+                            book: book,
+                            recorder: clipRecorder,
+                            onOpenShare: onShareClip,
+                            onOpenPreview: onPreviewClip
+                        )
+                    }
             } else if !player.paragraphs.isEmpty {
                 let paragraphs = player.paragraphs
                 Label("本章暂无逐句时间轴，可手动滚动阅读", systemImage: "info.circle")
